@@ -130,12 +130,16 @@
 class rpi5ICM20948 {
     public:
         rpi5ICM20948(uint8_t device);
+        ~rpi5ICM20948();
+        rpi5ICM20948(const rpi5ICM20948&) = delete;
+        rpi5ICM20948& operator=(const rpi5ICM20948&) = delete;
+        void shutdown();
         int getMagnetometerData(float &ux, float &uy, float &uz);
         int getAccelerometerAndGyroscopeData(float &ax, float &ay, float &az, float &gx, float &gy, float &gz); 
         void resetMaster();
     private:
         /* Private variables */
-        int handle; 
+        int handle = -1;
         float accelScale;
         float gyroScale;
         const int calibrateSamples = 40;
