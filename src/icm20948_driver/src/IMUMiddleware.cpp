@@ -79,15 +79,10 @@ int main(int argc, char** argv) {
         rclcpp::shutdown();
         return 1;
     }
-    rclcpp::on_shutdown([node]() {
-        RCLCPP_INFO(node->get_logger(), "Shutdown callback triggered.");
-        try {
-            node->imu->resetMaster();
-        } catch (const std::exception& e) {
-            RCLCPP_ERROR(node->get_logger(), "IMU reset on shutdown failed: %s", e.what());
-        }
-    });
     rclcpp::spin(node);
+    // After spin returns no timer callbacks can touch the bus
+    RCLCPP_INFO(node->get_logger(), "Shutting down IMU");
+    node->imu->shutdown();
     rclcpp::shutdown();
     return 0;
   }

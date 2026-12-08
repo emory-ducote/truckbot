@@ -102,6 +102,29 @@ rpi5ICM20948::rpi5ICM20948(const uint8_t device) {
     calibrateSensor();
 }
 
+rpi5ICM20948::~rpi5ICM20948() {
+    shutdown();
+}
+
+// Must not run concurrently with reads: bank select is shared chip state
+void rpi5ICM20948::shutdown() {
+    if (handle < 0) {
+        return;
+    }
+    try {
+        writeMagReg(MAG_CONTROL_2, 0x00);
+    } catch (const std::exception& e) {
+        spdlog::warn("IMU mag power-down failed: {}", e.what());
+    }
+    try {
+        resetMaster();
+    } catch (const std::exception& e) {
+        spdlog::warn("IMU reset failed: {}", e.what());
+    }
+    lgI2cClose(handle);
+    handle = -1;
+}
+
 void rpi5ICM20948::resetMaster() {
     lgI2cWriteByteData(handle, REG_BANK_SEL, 0x00);
     std::this_thread::sleep_for(std::chrono::microseconds(duration));
