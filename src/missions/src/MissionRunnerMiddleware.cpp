@@ -50,7 +50,7 @@ class MissionRunnerMiddleware : public rclcpp::Node {
             mission_runner_->goalReached(msg->point.x, msg->point.y);
           });
       lift_done_sub_ = this->create_subscription<std_msgs::msg::Bool>(
-          "/lift_done", 10, [this](const std_msgs::msg::Bool::SharedPtr) { mission_runner_->liftDone(); });
+          "/lift_done", 10, [this](const std_msgs::msg::Bool::SharedPtr msg) { mission_runner_->liftDone(msg->data); });
       system_health_sub_ = this->create_subscription<truckbot_msgs::msg::SystemHealth>(
           "/health/system", 10, std::bind(&MissionRunnerMiddleware::system_health_callback, this, std::placeholders::_1));
       start_srv_ = this->create_service<std_srvs::srv::Trigger>(

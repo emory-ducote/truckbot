@@ -19,7 +19,7 @@ class MissionRunner {
         bool requestStart();
         bool enterError();
         void goalReached(double x, double y);
-        void liftDone();
+        void liftDone(bool enabled);
         std::optional<missions::State> step();
         MissionState getState() const;
         bool isWaitingForGoal() const;

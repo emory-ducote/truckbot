@@ -5,8 +5,9 @@ DeliverDrink:
     Goal: {x: 7.25, y: -2.0}
     LiftEnabled: true
   LowerAndLeave:
-    Goal: {x: 7.25, y: -0.75}
+    Goal: {x: 7.25, y: -0.5}
     LiftEnabled: false
+    WaitForLift: false # lower while driving away, don't hold the state for /lift_done
   GoHome:
     Goal: {x: 0.0, y: 0.0}
 
