@@ -63,7 +63,7 @@ Second:
     EXPECT_TRUE(*state->liftEnabled);
     EXPECT_TRUE(runner.isWaitingForLift());
 
-    runner.liftDone();
+    runner.liftDone(true);
     state = runner.step();
     ASSERT_TRUE(state.has_value());
     EXPECT_EQ(runner.getCurrentMission()->name, "Second");
@@ -72,7 +72,7 @@ Second:
 
     runner.goalReached(3.0, 4.0);
     EXPECT_FALSE(runner.step().has_value());
-    runner.liftDone();
+    runner.liftDone(false);
     EXPECT_FALSE(runner.step().has_value());
     EXPECT_EQ(runner.getState(), MissionState::COMPLETE);
     EXPECT_EQ(runner.getCurrentState(), nullptr);
@@ -185,7 +185,7 @@ M:
 
     // Late done reports must not restart the mission
     runner.goalReached(1.0, 0.0);
-    runner.liftDone();
+    runner.liftDone(true);
     EXPECT_FALSE(runner.step().has_value());
     EXPECT_EQ(runner.getState(), MissionState::ERROR);
 }
@@ -197,7 +197,7 @@ TEST(MissionRunner, ErrorIgnoredAfterComplete)
     runner.setSystemReady();
     runner.requestStart();
     runner.step();
-    runner.liftDone();
+    runner.liftDone(true);
     runner.step();
     EXPECT_EQ(runner.getState(), MissionState::COMPLETE);
     EXPECT_FALSE(runner.enterError());
@@ -243,4 +243,77 @@ TEST(MissionRunner, ErrorWhileWaitingForStartDropsRequest)
     EXPECT_TRUE(runner.isWaitingForStart());
     EXPECT_TRUE(runner.requestStart());
     EXPECT_TRUE(runner.step().has_value());
+}
+
+TEST(MissionRunner, RejectsWaitForLiftWithoutLift)
+{
+    MissionRunner runner;
+    EXPECT_THROW(runner.loadMissions(writeMissions("wait_no_lift.yaml",
+        "M:\n  S:\n    Goal: {x: 1.0, y: 0.0}\n    WaitForLift: false\n")), std::runtime_error);
+}
+
+TEST(MissionRunner, SkipsLiftWaitWhenDisabled)
+{
+    MissionRunner runner;
+    runner.loadMissions(writeMissions("no_wait_lift.yaml", R"(
+Only:
+  Raise:
+    LiftEnabled: true
+    WaitForLift: false
+  DriveAndRaise:
+    Goal: {x: 1.0, y: 0.0}
+    LiftEnabled: true
+    WaitForLift: false
+  Lower:
+    LiftEnabled: false
+)"));
+    runner.setSystemReady();
+    runner.requestStart();
+
+    auto state = runner.step();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->name, "Raise");
+    EXPECT_FALSE(runner.isWaitingForLift());
+
+    // Moves on next tick without a /lift_done, but still waits on the goal
+    state = runner.step();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->name, "DriveAndRaise");
+    EXPECT_TRUE(runner.isWaitingForGoal());
+    EXPECT_FALSE(runner.isWaitingForLift());
+    EXPECT_FALSE(runner.step().has_value());
+    runner.goalReached(1.0, 0.0);
+
+    state = runner.step();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->name, "Lower");
+    EXPECT_TRUE(runner.isWaitingForLift());
+}
+
+TEST(MissionRunner, IgnoresLiftDoneForOtherCommand)
+{
+    MissionRunner runner;
+    runner.loadMissions(writeMissions("stale_lift.yaml", R"(
+Only:
+  Raise:
+    LiftEnabled: true
+    WaitForLift: false
+  Lower:
+    LiftEnabled: false
+)"));
+    runner.setSystemReady();
+    runner.requestStart();
+    runner.step();
+    auto state = runner.step();
+    ASSERT_TRUE(state.has_value());
+    EXPECT_EQ(state->name, "Lower");
+
+    // A late done from the raise must not end the lower's wait
+    runner.liftDone(true);
+    EXPECT_TRUE(runner.isWaitingForLift());
+    EXPECT_FALSE(runner.step().has_value());
+
+    runner.liftDone(false);
+    EXPECT_FALSE(runner.step().has_value());
+    EXPECT_EQ(runner.getState(), MissionState::COMPLETE);
 }

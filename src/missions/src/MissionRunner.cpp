@@ -77,8 +77,15 @@ void MissionRunner::goalReached(double x, double y)
     lastReachedGoal = goal;
 }
 
-void MissionRunner::liftDone()
+// Only a report for the current lift command counts, so a done from a state that didn't wait can't end a later wait
+void MissionRunner::liftDone(bool enabled)
 {
+    if (!waitingForLift) {
+        return;
+    }
+    if (*missionQueue[missionIndex].states[stateIndex].liftEnabled != enabled) {
+        return;
+    }
     waitingForLift = false;
 }
 
@@ -156,6 +163,12 @@ missions::State MissionRunner::parseState(const std::string& missionName, const 
     if (node["LiftEnabled"]) {
         state.liftEnabled = node["LiftEnabled"].as<bool>();
     }
+    if (node["WaitForLift"]) {
+        if (!state.liftEnabled) {
+            throw std::runtime_error("state " + missionName + "/" + stateName + " has WaitForLift without LiftEnabled");
+        }
+        state.waitForLift = node["WaitForLift"].as<bool>();
+    }
     if (!state.goal && !state.liftEnabled) {
         throw std::runtime_error("state " + missionName + "/" + stateName + " has no Goal or LiftEnabled");
     }
@@ -180,7 +193,7 @@ std::optional<missions::State> MissionRunner::startNextState()
         next.goal.reset();
     }
     waitingForGoal = next.goal.has_value();
-    waitingForLift = next.liftEnabled.has_value();
+    waitingForLift = next.liftEnabled.has_value() && next.waitForLift;
     stateActive = true;
     state = MissionState::RUNNING;
     return next;

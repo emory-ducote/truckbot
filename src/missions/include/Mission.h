@@ -16,6 +16,8 @@ struct State {
     std::string name;
     std::optional<Goal> goal;
     std::optional<bool> liftEnabled;
+    // false moves on as soon as the actuator command is sent, without waiting for /lift_done
+    bool waitForLift = true;
 };
 
 struct Mission {
