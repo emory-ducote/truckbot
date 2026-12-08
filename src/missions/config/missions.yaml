@@ -2,7 +2,7 @@ DeliverDrink:
   Approach:
     Goal: {x: 7.25, y: -0.75}
   Deliver:
-    Goal: {x: 7.25, y: -1.5}
+    Goal: {x: 7.25, y: -2.0}
     LiftEnabled: true
   LowerAndLeave:
     Goal: {x: 7.25, y: -0.75}
