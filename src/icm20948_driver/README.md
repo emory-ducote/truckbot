@@ -7,6 +7,7 @@ ROS2 driver for the ICM-20948 9-axis IMU. Reads accelerometer, gyroscope, and ma
 - ICM-20948 initialization and configuration over I2C (via lgpio)
 - Automatic bias calibration for accelerometer, gyroscope, and magnetometer on startup (40-sample average)
 - Publishes at 100 Hz
+- Publishes a health heartbeat (`truckbot_msgs/Heartbeat`) at 1 Hz reporting INIT/GOOD/FAILED based on I2C read health
 - Graceful shutdown with sensor reset
 
 ## Dependencies
@@ -14,11 +15,15 @@ ROS2 driver for the ICM-20948 9-axis IMU. Reads accelerometer, gyroscope, and ma
 - ament_cmake
 - rclcpp
 - sensor_msgs
+- truckbot_msgs
 - Eigen3
 - lgpio
+- spdlog
 - fmt
 
 ## Building
+
+> **Note:** The `imu` target is only built on ARM (arm/aarch64) platforms, since it depends on lgpio. On other architectures the package builds but skips the driver executable.
 
 ```bash
 cd ~/ros2_ws
@@ -46,6 +51,7 @@ Reads all three sensor axes from the ICM-20948 and publishes them as a single `I
 - **Subscribed topics:** None
 - **Published topics:**
   - `/imu` (`sensor_msgs/msg/Imu`): accelerometer (m/s²), gyroscope (rad/s), and magnetometer data at 100 Hz
+  - `/health/heartbeat` (`truckbot_msgs/msg/Heartbeat`): node health state (INIT/GOOD/FAILED) at 1 Hz
 - **Parameters:**
   - `i2c_device` (int, default: `0x68`): I2C device address of the ICM-20948
 
