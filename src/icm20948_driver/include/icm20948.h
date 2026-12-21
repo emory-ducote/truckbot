@@ -1,5 +1,5 @@
-#ifndef RPI5ICM20948_H
-#define RPI5ICM20948_H
+#ifndef ICM20948_H
+#define ICM20948_H
 
 #include <cstdint>
 #include <cmath>
@@ -126,13 +126,13 @@
 #define MAG_CONTROL_2          0x31
 #define MAG_CONTROL_3          0x32
 #define MAG_DEVICE_ID          0x09
- 
-class rpi5ICM20948 {
+
+class ICM20948 {
     public:
-        rpi5ICM20948(uint8_t device);
-        ~rpi5ICM20948();
-        rpi5ICM20948(const rpi5ICM20948&) = delete;
-        rpi5ICM20948& operator=(const rpi5ICM20948&) = delete;
+        ICM20948(uint8_t device);
+        ~ICM20948();
+        ICM20948(const ICM20948&) = delete;
+        ICM20948& operator=(const ICM20948&) = delete;
         void shutdown();
         int getMagnetometerData(float &ux, float &uy, float &uz);
         int getAccelerometerAndGyroscopeData(float &ax, float &ay, float &az, float &gx, float &gy, float &gz); 
@@ -145,6 +145,11 @@ class rpi5ICM20948 {
         const int calibrateSamples = 40;
         const float DEG2RAD = M_PI / 180.0f;
         const float G2MPSS = 9.80665f;
+        // AK09916 magnetometer: 0.15 uT per LSB (3/20 uT/LSB scale factor)
+        const float MAG_UT_PER_LSB = 0.15f;
+        // ICM20948 internal I2C master reads the mag at 0x10 (7-bit), encoded 0x0C/0x8C
+        const uint8_t MAG_I2C_ADDR_WRITE = 0x0C;
+        const uint8_t MAG_I2C_ADDR_READ = 0x8C;
         const int duration = 100;
         const int timeoutMs = 100;
         Eigen::Vector3f accelOffset = Eigen::Vector3f::Zero();
@@ -152,6 +157,8 @@ class rpi5ICM20948 {
         Eigen::Vector3f magOffset = Eigen::Vector3f::Zero();
         uint8_t readMagReg(uint8_t reg);
         void writeMagReg(uint8_t reg, uint8_t data);
+        void writeReg(uint8_t reg, uint8_t value);
+        int readReg(uint8_t reg);
         void calibrateSensor();
         void waitForBitClear(uint8_t reg, uint8_t mask, int pollMicros);
 };

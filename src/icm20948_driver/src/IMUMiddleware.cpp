@@ -1,4 +1,4 @@
-#include "rpi5ICM20948.h"
+#include "icm20948.h"
 #include <iostream> 
 #include <chrono>
 #include <sensor_msgs/msg/imu.hpp>
@@ -21,10 +21,10 @@ class IMUPublisher : public rclcpp::Node {
             heartbeat_timer_ = this->create_wall_timer(
                 1s, std::bind(&IMUPublisher::heartbeat_callback, this));
             heartbeat_callback();  // publish INIT immediately so the monitor knows this node exists
-	    imu = std::make_shared<rpi5ICM20948>(deviceId);
+	    imu = std::make_shared<ICM20948>(deviceId);
         }
 
-            std::shared_ptr<rpi5ICM20948> imu; 
+            std::shared_ptr<ICM20948> imu; 
     private:
         void timer_callback()
         {
