@@ -27,7 +27,7 @@ INCLUDE_DIRECTORIES(
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm" OR CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
   add_executable(imu
     src/IMUMiddleware.cpp
-    src/rpi5ICM20948.cpp
+    src/icm20948.cpp
   )
 
   target_link_libraries(imu lgpio Eigen3::Eigen fmt::fmt)

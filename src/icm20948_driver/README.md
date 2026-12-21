@@ -50,8 +50,8 @@ Reads all three sensor axes from the ICM-20948 and publishes them as a single `I
   - `i2c_device` (int, default: `0x68`): I2C device address of the ICM-20948
 
 ## Source Structure
-- `include/rpi5ICM20948.h`: ICM-20948 register map and driver class
-- `src/rpi5ICM20948.cpp`: I2C communication and sensor initialization
+- `include/icm20948.h`: ICM-20948 register map and driver class
+- `src/icm20948.cpp`: I2C communication and sensor initialization
 - `src/IMUMiddleware.cpp`: ROS2 node that publishes IMU data
 - `config/imu.yaml`: default parameters
 - `launch/imu.launch.py`: launch file
