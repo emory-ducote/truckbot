@@ -9,9 +9,8 @@ using namespace Eigen;
 using namespace LocalizationHelpers;
 using namespace std;
 
-EKF::EKF(Vector3d x, MatrixXd P) :
-            x(x), P(P) {
-        spdlog::set_level(spdlog::level::info);
+EKF::EKF(Vector3d x, MatrixXd P, double a1, double a2, double a3, double a4) :
+            x(x), P(P), alpha_1(a1), alpha_2(a2), alpha_3(a3), alpha_4(a4) {
             }
 
 EKF::~EKF() {}
@@ -55,9 +54,11 @@ MatrixXd EKF::generate_Mt(const float& v_t, const float& w_t) {
 
 void EKF::predict(const Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
     double prev_theta = u_t_1[2];
-    MatrixXd Gt = generate_Gt(u_t_1, v_t, w_t, dt);
-    MatrixXd Vt = generate_Vt(u_t_1, v_t, w_t, dt);
-    MatrixXd Mt = generate_Mt(v_t, w_t);
+    MatrixXd Gt, Vt, Mt;
+
+    Gt = generate_Gt(u_t_1, v_t, w_t, dt);
+    Vt = generate_Vt(u_t_1, v_t, w_t, dt);
+    Mt = generate_Mt(v_t, w_t);
 
     Vector3d position_prediction(((-v_t / w_t) * sin(prev_theta)) + ((v_t / w_t) * sin(prev_theta + w_t * dt)), 
                                  ((v_t / w_t) * cos(prev_theta)) - ((v_t / w_t) * cos(prev_theta + w_t * dt)),
@@ -72,13 +73,18 @@ void EKF::predict(const Vector3d& u_t_1, const float& v_t, const float& w_t, con
 }
 
 void EKF::ekf_loop(Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
-    if (fabs(w_t) < 1e-6)
-    {
-        predict(u_t_1, v_t, 0.000001, dt);
+    if (!(dt > 0.0)) {
+        spdlog::warn("ekf_loop: non-positive dt {}, skipping predict", dt);
+        return;
     }
-    else 
-    {
+    if (dt > kMaxDt) {
+        spdlog::warn("ekf_loop: dt {} exceeds {}, skipping predict", dt, kMaxDt);
+        return;
+    }
+    if (fabs(w_t) < 1e-6) {
+        // small constant offset so the arc expressions don't divide by ~0
+        predict(u_t_1, v_t, 0.000001, dt);
+    } else {
         predict(u_t_1, v_t, w_t, dt);
     }
-
 }

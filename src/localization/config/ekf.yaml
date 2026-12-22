@@ -1,0 +1,6 @@
+ekf:
+  ros__parameters:
+    alpha_1: 0.01 # process noise coefficient, v² term of x-position noise
+    alpha_2: 0.01 # process noise coefficient, w² term of x-position noise
+    alpha_3: 0.01 # process noise coefficient, v² term of y-position noise
+    alpha_4: 0.01 # process noise coefficient, w² term of y-position noise
