@@ -4,7 +4,7 @@
 State estimation for truckbot using two complementary approaches: an Extended Kalman Filter (EKF) for dead-reckoning odometry, and a particle filter for landmark-based SLAM using LiDAR cluster detections.
 
 ## Features
-- EKF dead-reckoning from wheel encoder odometry, broadcasts `odom → base_link` TF
+- EKF dead-reckoning fusing wheel-encoder linear velocity with IMU yaw rate, broadcasting `odom → base_link` TF and publishing `/ekf/odometry` with state covariance
 - FastSLAM-style particle filter: builds and maintains a landmark map from LiDAR cluster detections while estimating robot pose
 - Particle filter publishes all particle poses and the best-weight pose estimate for visualization in RViz
 - Broadcasts a `map → odom` TF transform from the highest-weight particle
@@ -52,13 +52,22 @@ ros2 launch localization localization.launch.py
 ## Nodes
 
 ### ekf
-Dead-reckoning odometry filter. Integrates wheel encoder velocity estimates over time and broadcasts the `odom → base_link` TF transform.
+Dead-reckoning odometry filter. Integrates the wheel-encoder linear velocity from `/odom` with the IMU yaw rate (`w_t` from `/imu`) and broadcasts the `odom → base_link` TF transform.
 
 - **Subscribed topics:**
-  - `/odom` (`nav_msgs/msg/Odometry`): wheel encoder velocity from `control/encoder_driver`
+  - `/odom` (`nav_msgs/msg/Odometry`): wheel encoder linear velocity from `control/encoder_driver`
+  - `/imu` (`sensor_msgs/msg/Imu`): angular velocity (yaw rate) used as the filter's `w_t` input
+- **Published topics:**
+  - `/ekf/odometry` (`nav_msgs/msg/Odometry`): filtered pose and twist, including the 3×3 pose covariance mapped onto the 6×6 pose covariance for downstream consumers
+  - `/health/heartbeat` (`truckbot_msgs/msg/Heartbeat`): node health status, published on a 1 Hz timer
 - **TF broadcasts:**
   - `odom → base_link`: filtered pose from EKF state
-- **Parameters:** None (EKF gains are set at compile time)
+- **Parameters:** (defaults below are the values in `config/ekf.yaml`, loaded by `launch/ekf.launch.py`)
+  - `alpha_1` (double, default: `0.01`): process noise coefficient, v² term of the x-position noise
+  - `alpha_2` (double, default: `0.01`): process noise coefficient, w² term of the x-position noise
+  - `alpha_3` (double, default: `0.01`): process noise coefficient, v² term of the y-position noise
+  - `alpha_4` (double, default: `0.01`): process noise coefficient, w² term of the y-position noise
+- **Validity guards:** predict is skipped when `dt` is non-positive or exceeds `kMaxDt` (0.5 s, indicating a stale/duplicated message); the health heartbeat reports `FAILED` when the EKF state is non-finite.
 
 ### particle_filter
 Landmark-based SLAM using a FastSLAM-style particle filter. Each particle maintains its own landmark map, updated from LiDAR cluster detections. Motion is driven by encoder odometry. The highest-weight particle's pose is published as the best estimate.
@@ -110,6 +119,7 @@ colcon test-result --verbose
 - `include/PersistentKDTree.h`: KD-tree for efficient landmark association
 - `src/ParticleFilter.cpp`: particle filter implementation
 - `src/ParticleFilterMiddleware.cpp`: ROS2 node for particle filter
+- `config/ekf.yaml`: EKF process-noise parameters
 - `config/particle_filter.yaml`: particle filter parameters
 - `launch/ekf.launch.py`: EKF-only launch file
 - `launch/particle_filter.launch.py`: particle-filter-only launch file
