@@ -1,7 +1,7 @@
 encoder_driver:
   ros__parameters:
     wheel_radius: 0.05 # meters
-    wheel_separation: 0.2 # meters
+    wheel_separation: 0.185 # meters
     encoder_cpr: 700 # count
     encoder_ticks_per_revolution: 4 # ticks
     encoder_odometry_topic: "/odom"
