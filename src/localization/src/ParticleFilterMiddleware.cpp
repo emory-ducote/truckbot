@@ -153,10 +153,10 @@ class ParticleFilterMiddleware : public rclcpp::Node {
       {
         double q = pow(marker.pose.position.x, 2) + pow(marker.pose.position.y, 2);
         double r = std::sqrt(q);
-        // The laser frame is mounted yawed 180 deg from base_link (see the
-        // base_link->laser static transform), so offset the bearing by pi to
-        // bring the measurement into the robot body frame.
-        double theta1 = wrapAngle(atan2(marker.pose.position.y, marker.pose.position.x) + M_PI);
+        // The laser frame is mounted yawed -90 deg from base_link (see the
+        // base_link->laser static transform), so offset the bearing by -pi/2
+        // to bring the measurement into the robot body frame.
+        double theta1 = wrapAngle(atan2(marker.pose.position.y, marker.pose.position.x) - M_PI / 2.0);
         Vector2d z_t(r, theta1);
         z_t_s.push_back(z_t);
       }
