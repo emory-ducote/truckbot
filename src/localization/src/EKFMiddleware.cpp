@@ -12,16 +12,21 @@
 
 class EKFMiddleware : public rclcpp::Node {
   public:
-      EKFMiddleware(std::shared_ptr<EKF> state) : Node("ekf"), state(state)
+      EKFMiddleware() : Node("ekf")
       {
+            state = std::make_shared<EKF>(Vector3d::Zero(), MatrixXd::Identity(3, 3) * 1e-3,
+                this->declare_parameter<double>("alpha_1", 0.01),
+                this->declare_parameter<double>("alpha_2", 0.01),
+                this->declare_parameter<double>("alpha_3", 0.01),
+                this->declare_parameter<double>("alpha_4", 0.01));
             heartbeat_pub_ = this->create_publisher<truckbot_msgs::msg::Heartbeat>("/health/heartbeat", 10);
             heartbeat_timer_ = this->create_wall_timer(
                 std::chrono::seconds(1), std::bind(&EKFMiddleware::heartbeat_callback, this));
-            heartbeat_callback();  // publish INIT immediately so the monitor knows this node exists
             odom_sub_ = this->create_subscription<nav_msgs::msg::Odometry>(
               "/odom", 10, std::bind(&EKFMiddleware::odomCallback, this, std::placeholders::_1));
             imu_sub_ = this->create_subscription<sensor_msgs::msg::Imu>(
               "/imu", 10, std::bind(&EKFMiddleware::imuCallback, this, std::placeholders::_1));
+            ekf_odom_pub_ = this->create_publisher<nav_msgs::msg::Odometry>("/ekf/odometry", 10);
             tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
             prevTime = std::chrono::duration<double>(
                 std::chrono::system_clock::now().time_since_epoch()
@@ -78,6 +83,30 @@ class EKFMiddleware : public rclcpp::Node {
           tf_msg.transform.rotation.w = cos(yaw * 0.5);
           tf_broadcaster_->sendTransform(tf_msg);
 
+          // Publish the full state with covariance so downstream nodes can
+          // consume P. 
+          //TODO: particle filter should weight its map->odom
+          // corrections by this covariance (on hold).
+          auto odom_msg = nav_msgs::msg::Odometry();
+          odom_msg.header.stamp = this->now();
+          odom_msg.header.frame_id = "odom";
+          odom_msg.child_frame_id = "base_link";
+          odom_msg.pose.pose.position.x = state->x[0];
+          odom_msg.pose.pose.position.y = state->x[1];
+          odom_msg.pose.pose.orientation.z = sin(yaw * 0.5);
+          odom_msg.pose.pose.orientation.w = cos(yaw * 0.5);
+          // P is 3x3 over [x, y, yaw]; map onto the 6x6 row-major pose
+          // covariance with x->0, y->1, yaw->5.
+          const int pose_index[3] = {0, 1, 5};
+          for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+              odom_msg.pose.covariance[6 * pose_index[i] + pose_index[j]] = state->P(i, j);
+            }
+          }
+          odom_msg.twist.twist.linear.x = v_t;
+          odom_msg.twist.twist.angular.z = w_t;
+          ekf_odom_pub_->publish(odom_msg);
+
           RCLCPP_DEBUG(this->get_logger(), "X: %f, Y: %f, yaw: %f", state->x[0], state->x[1], yaw * 180.0 / M_PI);
         }
 
@@ -87,6 +116,7 @@ class EKFMiddleware : public rclcpp::Node {
         std::shared_ptr<EKF> state;
         double prevTime;
         rclcpp::TimerBase::SharedPtr heartbeat_timer_;
+        rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr ekf_odom_pub_;
         rclcpp::Publisher<truckbot_msgs::msg::Heartbeat>::SharedPtr heartbeat_pub_;
         uint8_t health_state_ = truckbot_msgs::msg::Heartbeat::INIT;
         std::string health_detail_;
@@ -95,8 +125,8 @@ class EKFMiddleware : public rclcpp::Node {
 
 int main(int argc, char** argv) {
     rclcpp::init(argc, argv);
-    auto state = std::make_shared<EKF>();
-    rclcpp::spin(std::make_shared<EKFMiddleware>(state));
+    spdlog::set_level(spdlog::level::info);
+    rclcpp::spin(std::make_shared<EKFMiddleware>());
     rclcpp::shutdown();
     return 0;
   }
