@@ -10,7 +10,7 @@ An autonomous indoor ground vehicle that delivers drinks within an apartment. Th
 | [`control`](src/control/) | Motor control and joystick teleoperation via GPIO |
 | [`localization`](src/localization/) | EKF dead-reckoning odometry and a FastSLAM-style particle filter for landmark-based SLAM |
 | [`navigation`](src/navigation/) | Path serving, spline generation, and pure pursuit path following |
-| [`perception`](src/perception/) | LiDAR point cloud processing, Euclidean clustering, and Shi-Tomasi corner detection |
+| [`perception`](src/perception/) | Shi-Tomasi corner detection on LiDAR scans for landmark features |
 | [`icm20948_driver`](src/icm20948_driver/) | ROS2 driver for the ICM-20948 IMU (accel/gyro/mag) |
 | [`rplidar_ros`](src/rplidar_ros/) | Third-party ROS2 driver for RPLidar |
 
@@ -49,7 +49,6 @@ The [`viz/`](viz/) directory holds offline visualization helpers:
 - ROS2 Humble
 - Eigen3
 - lgpio
-- PCL (Point Cloud Library)
 - OpenCV (perception corner detector)
 - fmt
 
