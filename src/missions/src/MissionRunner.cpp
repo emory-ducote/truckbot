@@ -3,8 +3,15 @@
 #include <stdexcept>
 
 MissionRunner::MissionRunner(double goalMatchTolerance)
-    : missionIndex(0), stateIndex(0), waitingForGoal(false), waitingForLift(false), systemReady(false), startRequested(false), stateActive(false),
-      goalMatchTolerance(goalMatchTolerance), state(MissionState::IDLE)
+    : missionIndex(0),
+      stateIndex(0),
+      waitingForGoal(false),
+      waitingForLift(false),
+      systemReady(false),
+      startRequested(false),
+      stateActive(false),
+      goalMatchTolerance(goalMatchTolerance),
+      state(MissionState::IDLE)
 {
 }
 
@@ -16,7 +23,8 @@ void MissionRunner::loadMissions(const std::string& path)
         missions::Mission mission;
         mission.name = missionEntry.first.as<std::string>();
         for (const auto& stateEntry : missionEntry.second) {
-            mission.states.push_back(parseState(mission.name, stateEntry.first.as<std::string>(), stateEntry.second));
+            mission.states.push_back(
+                parseState(mission.name, stateEntry.first.as<std::string>(), stateEntry.second));
         }
         missionQueue.push_back(mission);
     }
@@ -35,7 +43,8 @@ void MissionRunner::setSystemReady()
     systemReady = true;
 }
 
-// Only accepted once the system is ready, so an early press can't start the robot moving later unattended
+// Only accepted once the system is ready, so an early press can't start the robot moving later
+// unattended
 bool MissionRunner::requestStart()
 {
     if (!systemReady || state != MissionState::IDLE || startRequested) {
@@ -48,7 +57,8 @@ bool MissionRunner::requestStart()
 // Returns true only on the transition, so the caller sends its stop commands once
 bool MissionRunner::enterError()
 {
-    // Before the mission starts there is nothing to abort, but drop a pending start so it isn't run on a failed system
+    // Before the mission starts there is nothing to abort, but drop a pending start so it isn't run
+    // on a failed system
     if (state == MissionState::IDLE) {
         startRequested = false;
         return false;
@@ -77,7 +87,8 @@ void MissionRunner::goalReached(double x, double y)
     lastReachedGoal = goal;
 }
 
-// Only a report for the current lift command counts, so a done from a state that didn't wait can't end a later wait
+// Only a report for the current lift command counts, so a done from a state that didn't wait can't
+// end a later wait
 void MissionRunner::liftDone(bool enabled)
 {
     if (!waitingForLift) {
@@ -153,7 +164,8 @@ const missions::State* MissionRunner::getCurrentState() const
     return &missionQueue[missionIndex].states[stateIndex];
 }
 
-missions::State MissionRunner::parseState(const std::string& missionName, const std::string& stateName, const YAML::Node& node)
+missions::State MissionRunner::parseState(const std::string& missionName,
+                                          const std::string& stateName, const YAML::Node& node)
 {
     missions::State state;
     state.name = stateName;
@@ -165,19 +177,22 @@ missions::State MissionRunner::parseState(const std::string& missionName, const 
     }
     if (node["WaitForLift"]) {
         if (!state.liftEnabled) {
-            throw std::runtime_error("state " + missionName + "/" + stateName + " has WaitForLift without LiftEnabled");
+            throw std::runtime_error("state " + missionName + "/" + stateName +
+                                     " has WaitForLift without LiftEnabled");
         }
         state.waitForLift = node["WaitForLift"].as<bool>();
     }
     if (!state.goal && !state.liftEnabled) {
-        throw std::runtime_error("state " + missionName + "/" + stateName + " has no Goal or LiftEnabled");
+        throw std::runtime_error("state " + missionName + "/" + stateName +
+                                 " has no Goal or LiftEnabled");
     }
     return state;
 }
 
 std::optional<missions::State> MissionRunner::startNextState()
 {
-    while (missionIndex < missionQueue.size() && stateIndex >= missionQueue[missionIndex].states.size()) {
+    while (missionIndex < missionQueue.size() &&
+           stateIndex >= missionQueue[missionIndex].states.size()) {
         missionIndex++;
         stateIndex = 0;
     }

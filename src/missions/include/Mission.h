@@ -5,14 +5,17 @@
 #include <string>
 #include <vector>
 
-namespace missions {
+namespace missions
+{
 
-struct Goal {
+struct Goal
+{
     double x;
     double y;
 };
 
-struct State {
+struct State
+{
     std::string name;
     std::optional<Goal> goal;
     std::optional<bool> liftEnabled;
@@ -20,11 +23,12 @@ struct State {
     bool waitForLift = true;
 };
 
-struct Mission {
+struct Mission
+{
     std::string name;
     std::vector<State> states;
 };
 
-}
+}  // namespace missions
 
 #endif

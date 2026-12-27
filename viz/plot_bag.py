@@ -20,6 +20,7 @@ Usage:
 If no bag is given it defaults to the bag referenced when this module was
 written.  A bag directory or a direct ``*.mcap`` path both work.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,7 +41,7 @@ except ImportError as exc:  # pragma: no cover - dependency hint
         "Missing dependencies. Install with:\n"
         "    pip install mcap mcap-ros2-support\n"
         f"(import error: {exc})"
-    )
+    ) from exc
 
 DEFAULT_BAG = "/home/emory/repos/bags/rosbag2_2026_06_16-21_02_50"
 
@@ -56,8 +57,18 @@ ENCODER_TOPICS = [
 MAP_TOPICS = ["/map", "/cost_grid"]
 # Only these are decoded, so other recorded topics (e.g. std_msgs/Empty, which
 # rosbag2 writes with an empty schema) can't break the report
-PLOTTED_TOPICS = ["/odom", "/tf", "/heaviest_particle_pose", "/cmd_vel", "/imu", "/scan",
-                  "/heaviest_particle_landmarks", "/mission/status", *ENCODER_TOPICS, *MAP_TOPICS]
+PLOTTED_TOPICS = [
+    "/odom",
+    "/tf",
+    "/heaviest_particle_pose",
+    "/cmd_vel",
+    "/imu",
+    "/scan",
+    "/heaviest_particle_landmarks",
+    "/mission/status",
+    *ENCODER_TOPICS,
+    *MAP_TOPICS,
+]
 # truckbot_msgs/MissionStatus state constants
 MISSION_IDLE, MISSION_RUNNING, MISSION_COMPLETE, MISSION_ERROR = 0, 1, 2, 3
 
@@ -87,17 +98,17 @@ def load_bag(mcap_path: str) -> dict:
     All time stamps use the bag receive time (``log_time_ns``) so every
     series shares one consistent clock, normalised to seconds from start.
     """
-    odom = defaultdict(list)          # EKF pose from /tf odom->base_link: t, x, y, yaw
-    odom_vel = defaultdict(list)      # /odom twist (it carries no pose): t, v, w
-    pf = defaultdict(list)            # heaviest particle pose: t, x, y, yaw
-    cmd = defaultdict(list)           # commanded: t, v, w
-    imu = defaultdict(list)           # t, wx, wy, wz, ax, ay, az
+    odom = defaultdict(list)  # EKF pose from /tf odom->base_link: t, x, y, yaw
+    odom_vel = defaultdict(list)  # /odom twist (it carries no pose): t, v, w
+    pf = defaultdict(list)  # heaviest particle pose: t, x, y, yaw
+    cmd = defaultdict(list)  # commanded: t, v, w
+    imu = defaultdict(list)  # t, wx, wy, wz, ax, ay, az
     enc = {topic: defaultdict(list) for topic in ENCODER_TOPICS}
-    scan = defaultdict(list)          # t, rmin, rmean, rmax, valid
-    landmarks = []                    # per-frame: {t, x[], y[]} for the slider
-    grids = {}                        # topic -> latest OccupancyGrid as arrays
-    mission = defaultdict(list)       # t, start, goal, lift (waiting flags as 0/1)
-    mission_labels = []               # state label per mission sample
+    scan = defaultdict(list)  # t, rmin, rmean, rmax, valid
+    landmarks = []  # per-frame: {t, x[], y[]} for the slider
+    grids = {}  # topic -> latest OccupancyGrid as arrays
+    mission = defaultdict(list)  # t, start, goal, lift (waiting flags as 0/1)
+    mission_labels = []  # state label per mission sample
 
     for m in read_ros2_messages(mcap_path, topics=PLOTTED_TOPICS):
         topic = m.channel.topic
@@ -126,8 +137,7 @@ def load_bag(mcap_path: str) -> dict:
             pf["x"].append(p.position.x)
             pf["y"].append(p.position.y)
             pf["yaw"].append(
-                quat_to_yaw(p.orientation.x, p.orientation.y,
-                            p.orientation.z, p.orientation.w)
+                quat_to_yaw(p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w)
             )
 
         elif topic == "/cmd_vel":
@@ -177,8 +187,11 @@ def load_bag(mcap_path: str) -> dict:
 
         elif topic in MAP_TOPICS:
             info = msg.info
-            cells = np.asarray(bytearray(msg.data) if isinstance(msg.data, bytes)
-                               else msg.data).astype(np.uint8).view(np.int8)
+            cells = (
+                np.asarray(bytearray(msg.data) if isinstance(msg.data, bytes) else msg.data)
+                .astype(np.uint8)
+                .view(np.int8)
+            )
             grids[topic] = {
                 "data": cells.reshape(info.height, info.width),
                 "res": info.resolution,
@@ -300,7 +313,8 @@ def fig_dashboard(data: dict) -> go.Figure:
     specs = [[{"type": "xy", "rowspan": nrows}, {"type": "xy"}]]
     specs += [[None, {"type": "xy"}] for _ in range(nrows - 1)]
     fig = make_subplots(
-        rows=nrows, cols=2,
+        rows=nrows,
+        cols=2,
         column_widths=[0.5, 0.5],
         shared_xaxes=True,
         horizontal_spacing=0.08,
@@ -311,43 +325,84 @@ def fig_dashboard(data: dict) -> go.Figure:
 
     # --- left: maps (drawn first so they sit under the trajectory) ---
     grids = data["grids"]
-    crop = grid_crop(grids,
-                     np.concatenate([odom.get("x", []), pf.get("x", [])]),
-                     np.concatenate([odom.get("y", []), pf.get("y", [])]))
+    crop = grid_crop(
+        grids,
+        np.concatenate([odom.get("x", []), pf.get("x", [])]),
+        np.concatenate([odom.get("y", []), pf.get("y", [])]),
+    )
     map_traces = {}  # topic -> trace index, for the map toggle buttons
     if crop is not None and "/map" in grids:
         # Unknown (-1) -> NaN so it stays transparent; free white, occupied black.
-        hm = grid_heatmap(grids["/map"], crop, name="/map", zmin=0, zmax=100,
-                          colorscale="Greys",
-                          hovertemplate="x=%{x:.2f} y=%{y:.2f}<br>occ=%{z}<extra>/map</extra>")
+        hm = grid_heatmap(
+            grids["/map"],
+            crop,
+            name="/map",
+            zmin=0,
+            zmax=100,
+            colorscale="Greys",
+            hovertemplate="x=%{x:.2f} y=%{y:.2f}<br>occ=%{z}<extra>/map</extra>",
+        )
         hm.z = np.where(hm.z < 0, np.nan, hm.z)
         map_traces["/map"] = len(fig.data)
         fig.add_trace(hm, row=1, col=1)
     if crop is not None and "/cost_grid" in grids:
         # Zero cost -> NaN so the occupancy map shows through.
-        hm = grid_heatmap(grids["/cost_grid"], crop, name="/cost_grid",
-                          zmin=0, zmax=100, colorscale="YlOrRd", opacity=0.6,
-                          visible=False,
-                          hovertemplate="x=%{x:.2f} y=%{y:.2f}<br>cost=%{z}<extra>/cost_grid</extra>")
+        hm = grid_heatmap(
+            grids["/cost_grid"],
+            crop,
+            name="/cost_grid",
+            zmin=0,
+            zmax=100,
+            colorscale="YlOrRd",
+            opacity=0.6,
+            visible=False,
+            hovertemplate="x=%{x:.2f} y=%{y:.2f}<br>cost=%{z}<extra>/cost_grid</extra>",
+        )
         hm.z = np.where(hm.z <= 0, np.nan, hm.z)
         map_traces["/cost_grid"] = len(fig.data)
         fig.add_trace(hm, row=1, col=1)
 
     # --- left: trajectory ---
     if len(odom.get("x", [])):
-        fig.add_trace(go.Scatter(x=odom["x"], y=odom["y"], mode="lines",
-                                 name="odom", legendgroup="odom",
-                                 line=dict(color="#1f77b4")), row=1, col=1)
-        fig.add_trace(go.Scatter(x=[odom["x"][0]], y=[odom["y"][0]], mode="markers",
-                                 name="start", marker=dict(color="green", size=10),
-                                 showlegend=True), row=1, col=1)
+        fig.add_trace(
+            go.Scatter(
+                x=odom["x"],
+                y=odom["y"],
+                mode="lines",
+                name="odom",
+                legendgroup="odom",
+                line=dict(color="#1f77b4"),
+            ),
+            row=1,
+            col=1,
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[odom["x"][0]],
+                y=[odom["y"][0]],
+                mode="markers",
+                name="start",
+                marker=dict(color="green", size=10),
+                showlegend=True,
+            ),
+            row=1,
+            col=1,
+        )
     if len(pf.get("x", [])):
-        fig.add_trace(go.Scatter(x=pf["x"], y=pf["y"], mode="lines",
-                                 name="PF", legendgroup="pf",
-                                 line=dict(color="#d62728")), row=1, col=1)
+        fig.add_trace(
+            go.Scatter(
+                x=pf["x"],
+                y=pf["y"],
+                mode="lines",
+                name="PF",
+                legendgroup="pf",
+                line=dict(color="#d62728"),
+            ),
+            row=1,
+            col=1,
+        )
     fig.update_xaxes(title_text="x [m]", row=1, col=1)
-    fig.update_yaxes(title_text="y [m]", scaleanchor="x", scaleratio=1,
-                     row=1, col=1)
+    fig.update_yaxes(title_text="y [m]", scaleanchor="x", scaleratio=1, row=1, col=1)
 
     # --- right: dynamics, one row each ---
     def add(row, x, y, **kw):
@@ -355,42 +410,82 @@ def fig_dashboard(data: dict) -> go.Figure:
 
     have_cmd = len(cmd.get("t", []))
     if len(odom.get("t", [])):
-        add(1, odom["t"], odom["x"], name="odom", legendgroup="odom",
-            line=dict(color="#1f77b4"), showlegend=False)
-        add(2, odom["t"], odom["y"], legendgroup="odom",
-            line=dict(color="#1f77b4"), showlegend=False)
-        add(3, odom["t"], odom["yaw"], legendgroup="odom",
-            line=dict(color="#1f77b4"), showlegend=False)
+        add(
+            1,
+            odom["t"],
+            odom["x"],
+            name="odom",
+            legendgroup="odom",
+            line=dict(color="#1f77b4"),
+            showlegend=False,
+        )
+        add(
+            2,
+            odom["t"],
+            odom["y"],
+            legendgroup="odom",
+            line=dict(color="#1f77b4"),
+            showlegend=False,
+        )
+        add(
+            3,
+            odom["t"],
+            odom["yaw"],
+            legendgroup="odom",
+            line=dict(color="#1f77b4"),
+            showlegend=False,
+        )
     if len(odom_vel.get("t", [])):
-        add(4, odom_vel["t"], odom_vel["v"], name="odom", legendgroup="odom",
-            line=dict(color="#1f77b4"), showlegend=False)
-        add(5, odom_vel["t"], odom_vel["w"], name="odom", legendgroup="odom",
-            line=dict(color="#1f77b4"), showlegend=False)
+        add(
+            4,
+            odom_vel["t"],
+            odom_vel["v"],
+            name="odom",
+            legendgroup="odom",
+            line=dict(color="#1f77b4"),
+            showlegend=False,
+        )
+        add(
+            5,
+            odom_vel["t"],
+            odom_vel["w"],
+            name="odom",
+            legendgroup="odom",
+            line=dict(color="#1f77b4"),
+            showlegend=False,
+        )
     if len(pf.get("t", [])):
-        add(1, pf["t"], pf["x"], name="PF", legendgroup="pf",
-            line=dict(color="#d62728"), showlegend=False)
-        add(2, pf["t"], pf["y"], legendgroup="pf",
-            line=dict(color="#d62728"), showlegend=False)
-        add(3, pf["t"], pf["yaw"], legendgroup="pf",
-            line=dict(color="#d62728"), showlegend=False)
+        add(
+            1,
+            pf["t"],
+            pf["x"],
+            name="PF",
+            legendgroup="pf",
+            line=dict(color="#d62728"),
+            showlegend=False,
+        )
+        add(2, pf["t"], pf["y"], legendgroup="pf", line=dict(color="#d62728"), showlegend=False)
+        add(3, pf["t"], pf["yaw"], legendgroup="pf", line=dict(color="#d62728"), showlegend=False)
     if have_cmd:
-        add(4, cmd["t"], cmd["v"], name="cmd_vel", legendgroup="cmd",
-            line=dict(color="#ff7f0e"))
-        add(5, cmd["t"], cmd["w"], legendgroup="cmd",
-            line=dict(color="#ff7f0e"), showlegend=False)
+        add(4, cmd["t"], cmd["v"], name="cmd_vel", legendgroup="cmd", line=dict(color="#ff7f0e"))
+        add(5, cmd["t"], cmd["w"], legendgroup="cmd", line=dict(color="#ff7f0e"), showlegend=False)
     if len(imu.get("t", [])):
         for axis, color in (("wx", "#1f77b4"), ("wy", "#2ca02c"), ("wz", "#9467bd")):
             add(6, imu["t"], imu[axis], name=axis, line=dict(color=color))
         for axis, color in (("ax", "#1f77b4"), ("ay", "#2ca02c"), ("az", "#9467bd")):
             add(7, imu["t"], imu[axis], name=axis, line=dict(color=color))
     enc_colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728"]
-    for (topic, series), color in zip(enc.items(), enc_colors):
+    for (topic, series), color in zip(enc.items(), enc_colors, strict=False):
         if len(series.get("t", [])):
-            add(8, series["t"], series["v"],
-                name=topic.replace("/encoder/", ""), line=dict(color=color))
+            add(
+                8,
+                series["t"],
+                series["v"],
+                name=topic.replace("/encoder/", ""),
+                line=dict(color=color),
+            )
     if len(scan.get("t", [])):
-        for key, color in (("rmin", "#2ca02c"), ("rmean", "#1f77b4"),
-                           ("rmax", "#d62728")):
+        for key, color in (("rmin", "#2ca02c"), ("rmean", "#1f77b4"), ("rmax", "#d62728")):
             add(9, scan["t"], scan[key], name=key, line=dict(color=color))
     if len(mission.get("t", [])):
         mt = mission["t"]
@@ -403,30 +498,63 @@ def fig_dashboard(data: dict) -> go.Figure:
                 color, text_color = "#bbbbbb", "black"
             else:
                 color, text_color = state_colors[i % 2]
-            add(10, [ts, te], ["state", "state"], mode="lines",
-                line=dict(color=color, width=14), legendgroup="mission",
-                showlegend=False, hovertemplate=f"{label}<br>%{{x:.1f}} s<extra></extra>")
-            add(10, [(ts + te) / 2], ["state"], mode="text", text=["ERROR" if label.startswith("ERROR") else label.split("/")[-1]],
-                textposition="middle center", textfont=dict(color=text_color, size=10),
-                showlegend=False, hoverinfo="skip")
+            add(
+                10,
+                [ts, te],
+                ["state", "state"],
+                mode="lines",
+                line=dict(color=color, width=14),
+                legendgroup="mission",
+                showlegend=False,
+                hovertemplate=f"{label}<br>%{{x:.1f}} s<extra></extra>",
+            )
+            add(
+                10,
+                [(ts + te) / 2],
+                ["state"],
+                mode="text",
+                text=["ERROR" if label.startswith("ERROR") else label.split("/")[-1]],
+                textposition="middle center",
+                textfont=dict(color=text_color, size=10),
+                showlegend=False,
+                hoverinfo="skip",
+            )
         for key, color in (("start", "#9467bd"), ("goal", "#ff7f0e"), ("lift", "#2ca02c")):
             xs, ys = [], []
             for ts, te, waiting in runs(mt, list(mission[key])):
                 if waiting:
                     xs += [ts, te, None]
                     ys += [f"wait {key}", f"wait {key}", None]
-            add(10, xs, ys, mode="lines", name=f"wait {key}",
-                legendgroup="mission", line=dict(color=color, width=14))
+            add(
+                10,
+                xs,
+                ys,
+                mode="lines",
+                name=f"wait {key}",
+                legendgroup="mission",
+                line=dict(color=color, width=14),
+            )
         # The start service call itself isn't in the bag; it shows as the wait ending
         start_wait = mission["start"]
         starts = [mt[i] for i in range(1, len(mt)) if start_wait[i - 1] and not start_wait[i]]
-        add(10, starts, ["wait start"] * len(starts), mode="markers+text",
-            name="/mission/start", legendgroup="mission", text=["start"] * len(starts),
-            textposition="top center", marker=dict(symbol="star", size=14, color="#9467bd",
-            line=dict(color="black", width=1)), hovertemplate="mission started<br>%{x:.1f} s<extra></extra>")
-        fig.update_yaxes(type="category",
-                         categoryarray=["wait lift", "wait goal", "wait start", "state"],
-                         row=10, col=2)
+        add(
+            10,
+            starts,
+            ["wait start"] * len(starts),
+            mode="markers+text",
+            name="/mission/start",
+            legendgroup="mission",
+            text=["start"] * len(starts),
+            textposition="top center",
+            marker=dict(symbol="star", size=14, color="#9467bd", line=dict(color="black", width=1)),
+            hovertemplate="mission started<br>%{x:.1f} s<extra></extra>",
+        )
+        fig.update_yaxes(
+            type="category",
+            categoryarray=["wait lift", "wait goal", "wait start", "state"],
+            row=10,
+            col=2,
+        )
 
     fig.update_xaxes(title_text="time [s]", row=nrows, col=2)
     fig.update_layout(
@@ -438,19 +566,37 @@ def fig_dashboard(data: dict) -> go.Figure:
 
     # Buttons to pick which map(s) sit under the trajectory.
     if map_traces:
+
         def vis(*topics):
             idx = [map_traces[t] for t in map_traces]
             return [dict(visible=[t in topics for t in map_traces]), idx]
-        options = [("map", ("/map",)), ("cost grid", ("/cost_grid",)),
-                   ("both", ("/map", "/cost_grid")), ("none", ())]
-        fig.update_layout(updatemenus=[dict(
-            type="buttons", direction="right", showactive=True, active=0,
-            x=fig.layout.xaxis.domain[1], y=1.0, xanchor="right", yanchor="bottom",
-            pad=dict(b=24),
-            buttons=[dict(label=label, method="restyle", args=vis(*topics))
-                     for label, topics in options
-                     if all(t in map_traces for t in topics)],
-        )])
+
+        options = [
+            ("map", ("/map",)),
+            ("cost grid", ("/cost_grid",)),
+            ("both", ("/map", "/cost_grid")),
+            ("none", ()),
+        ]
+        fig.update_layout(
+            updatemenus=[
+                dict(
+                    type="buttons",
+                    direction="right",
+                    showactive=True,
+                    active=0,
+                    x=fig.layout.xaxis.domain[1],
+                    y=1.0,
+                    xanchor="right",
+                    yanchor="bottom",
+                    pad=dict(b=24),
+                    buttons=[
+                        dict(label=label, method="restyle", args=vis(*topics))
+                        for label, topics in options
+                        if all(t in map_traces for t in topics)
+                    ],
+                )
+            ]
+        )
     return fig
 
 
@@ -494,9 +640,12 @@ def fig_landmarks_slider(data: dict) -> go.Figure:
 
     def landmark_trace(fr):
         return go.Scatter(
-            x=fr["x"], y=fr["y"], mode="markers",
+            x=fr["x"],
+            y=fr["y"],
+            mode="markers",
             marker=dict(size=9, color="#2ca02c", line=dict(width=1, color="#145214")),
-            name="landmarks")
+            name="landmarks",
+        )
 
     def pose_trace(fr):
         p = pose_at(fr["t"])
@@ -509,7 +658,8 @@ def fig_landmarks_slider(data: dict) -> go.Figure:
             mode="lines+markers",
             line=dict(color="#d62728", width=3),
             marker=dict(size=[14, 0], color="#d62728", symbol="circle"),
-            name="heaviest pose")
+            name="heaviest pose",
+        )
 
     def frame_traces(fr):
         traces = [landmark_trace(fr)]
@@ -519,29 +669,49 @@ def fig_landmarks_slider(data: dict) -> go.Figure:
 
     for tr in frame_traces(frames_data[0]):
         fig.add_trace(tr)
-    fig.frames = [
-        go.Frame(data=frame_traces(fr), name=f"{i}")
-        for i, fr in enumerate(frames_data)
-    ]
+    fig.frames = [go.Frame(data=frame_traces(fr), name=f"{i}") for i, fr in enumerate(frames_data)]
 
     steps = [
-        dict(method="animate", label=f"{fr['t']:.1f}",
-             args=[[f"{i}"], dict(mode="immediate",
-                                  frame=dict(duration=0, redraw=True),
-                                  transition=dict(duration=0))])
+        dict(
+            method="animate",
+            label=f"{fr['t']:.1f}",
+            args=[
+                [f"{i}"],
+                dict(
+                    mode="immediate",
+                    frame=dict(duration=0, redraw=True),
+                    transition=dict(duration=0),
+                ),
+            ],
+        )
         for i, fr in enumerate(frames_data)
     ]
     play = dict(
-        type="buttons", x=0.0, y=1.12, xanchor="left", yanchor="top",
+        type="buttons",
+        x=0.0,
+        y=1.12,
+        xanchor="left",
+        yanchor="top",
         buttons=[
-            dict(label="▶ Play", method="animate",
-                 args=[None, dict(fromcurrent=True,
-                                  frame=dict(duration=120, redraw=True),
-                                  transition=dict(duration=0))]),
-            dict(label="❚❚ Pause", method="animate",
-                 args=[[None], dict(mode="immediate",
-                                    frame=dict(duration=0, redraw=True))]),
-        ])
+            dict(
+                label="▶ Play",
+                method="animate",
+                args=[
+                    None,
+                    dict(
+                        fromcurrent=True,
+                        frame=dict(duration=120, redraw=True),
+                        transition=dict(duration=0),
+                    ),
+                ],
+            ),
+            dict(
+                label="❚❚ Pause",
+                method="animate",
+                args=[[None], dict(mode="immediate", frame=dict(duration=0, redraw=True))],
+            ),
+        ],
+    )
 
     fig.update_layout(
         title="Heaviest-particle landmarks + pose over time",
@@ -549,10 +719,19 @@ def fig_landmarks_slider(data: dict) -> go.Figure:
         xaxis=dict(title="x [m]", range=xr),
         yaxis=dict(title="y [m]", range=yr, scaleanchor="x", scaleratio=1),
         updatemenus=[play],
-        sliders=[dict(active=0, x=0.0, len=1.0, y=0.0, xanchor="left",
-                      yanchor="top", pad=dict(t=40),
-                      currentvalue=dict(prefix="t = ", suffix=" s"),
-                      steps=steps)],
+        sliders=[
+            dict(
+                active=0,
+                x=0.0,
+                len=1.0,
+                y=0.0,
+                xanchor="left",
+                yanchor="top",
+                pad=dict(t=40),
+                currentvalue=dict(prefix="t = ", suffix=" s"),
+                steps=steps,
+            )
+        ],
     )
     return fig
 
@@ -574,23 +753,26 @@ def write_report(figs: list[go.Figure], out_path: str, bag_name: str) -> None:
     ]
     for i, fig in enumerate(figs):
         # Only embed plotly.js once (first figure) via CDN.
-        parts.append(fig.to_html(
-            full_html=False,
-            include_plotlyjs="cdn" if i == 0 else False))
+        parts.append(fig.to_html(full_html=False, include_plotlyjs="cdn" if i == 0 else False))
     parts.append("</body></html>")
     with open(out_path, "w") as f:
         f.write("\n".join(parts))
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("bag", nargs="?", default=DEFAULT_BAG,
-                    help="bag directory or .mcap file")
-    ap.add_argument("-o", "--out", default=None,
-                    help="output HTML path (default: <bag>_report.html in CWD)")
-    ap.add_argument("--no-show", dest="show", action="store_false",
-                    help="do not open the report in a browser (opens by default)")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("bag", nargs="?", default=DEFAULT_BAG, help="bag directory or .mcap file")
+    ap.add_argument(
+        "-o", "--out", default=None, help="output HTML path (default: <bag>_report.html in CWD)"
+    )
+    ap.add_argument(
+        "--no-show",
+        dest="show",
+        action="store_false",
+        help="do not open the report in a browser (opens by default)",
+    )
     args = ap.parse_args()
 
     mcap_path = resolve_mcap(args.bag)

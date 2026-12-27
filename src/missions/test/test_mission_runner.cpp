@@ -1,9 +1,11 @@
-#include <gtest/gtest.h>
 #include <filesystem>
 #include <fstream>
+#include <gtest/gtest.h>
+
 #include "MissionRunner.h"
 
-namespace {
+namespace
+{
 
 std::string writeMissions(const std::string& name, const std::string& yaml)
 {
@@ -12,12 +14,13 @@ std::string writeMissions(const std::string& name, const std::string& yaml)
     return path;
 }
 
-}
+}  // namespace
 
 TEST(MissionRunner, RejectsEmptyState)
 {
     MissionRunner runner;
-    EXPECT_THROW(runner.loadMissions(writeMissions("empty_state.yaml", "M:\n  S:\n    Other: 1\n")), std::runtime_error);
+    EXPECT_THROW(runner.loadMissions(writeMissions("empty_state.yaml", "M:\n  S:\n    Other: 1\n")),
+                 std::runtime_error);
 }
 
 TEST(MissionRunner, NoMissionsCompletesImmediately)
@@ -81,7 +84,8 @@ Second:
 TEST(MissionRunner, IgnoresDoneSignalsBeforeStart)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     runner.setSystemReady();
     runner.requestStart();
     runner.goalReached(1.0, 0.0);
@@ -93,7 +97,8 @@ TEST(MissionRunner, IgnoresDoneSignalsBeforeStart)
 TEST(MissionRunner, WaitsForSystemReady)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     EXPECT_FALSE(runner.step().has_value());
     EXPECT_EQ(runner.getState(), MissionState::IDLE);
     runner.setSystemReady();
@@ -156,7 +161,8 @@ M:
 TEST(MissionRunner, ErrorIgnoredBeforeSystemReady)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     EXPECT_FALSE(runner.enterError());
     EXPECT_EQ(runner.getState(), MissionState::IDLE);
 }
@@ -206,7 +212,8 @@ TEST(MissionRunner, ErrorIgnoredAfterComplete)
 TEST(MissionRunner, WaitsForStartRequest)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     runner.setSystemReady();
     EXPECT_TRUE(runner.isWaitingForStart());
     EXPECT_FALSE(runner.step().has_value());
@@ -223,7 +230,8 @@ TEST(MissionRunner, WaitsForStartRequest)
 TEST(MissionRunner, StartRejectedBeforeSystemReady)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     EXPECT_FALSE(runner.requestStart());
     runner.setSystemReady();
     // The early request was dropped, not latched
@@ -234,7 +242,8 @@ TEST(MissionRunner, StartRejectedBeforeSystemReady)
 TEST(MissionRunner, ErrorWhileWaitingForStartDropsRequest)
 {
     MissionRunner runner;
-    runner.loadMissions(writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
+    runner.loadMissions(
+        writeMissions("one_goal.yaml", "Only:\n  Drive:\n    Goal: {x: 1.0, y: 0.0}\n"));
     runner.setSystemReady();
     EXPECT_TRUE(runner.requestStart());
     EXPECT_FALSE(runner.enterError());
@@ -248,8 +257,10 @@ TEST(MissionRunner, ErrorWhileWaitingForStartDropsRequest)
 TEST(MissionRunner, RejectsWaitForLiftWithoutLift)
 {
     MissionRunner runner;
-    EXPECT_THROW(runner.loadMissions(writeMissions("wait_no_lift.yaml",
-        "M:\n  S:\n    Goal: {x: 1.0, y: 0.0}\n    WaitForLift: false\n")), std::runtime_error);
+    EXPECT_THROW(
+        runner.loadMissions(writeMissions(
+            "wait_no_lift.yaml", "M:\n  S:\n    Goal: {x: 1.0, y: 0.0}\n    WaitForLift: false\n")),
+        std::runtime_error);
 }
 
 TEST(MissionRunner, SkipsLiftWaitWhenDisabled)

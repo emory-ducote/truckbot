@@ -1,6 +1,5 @@
 #include "PathTracker.h"
 
-
 PathTracker::PathTracker() {
 
 };
@@ -11,7 +10,7 @@ void PathTracker::setVehiclePose(const navigation::VehiclePose& pose)
 {
     this->vehiclePose = pose;
 }
-        
+
 void PathTracker::setGlobalPath(const std::vector<navigation::VehiclePose>& path)
 {
     this->globalPath = path;
@@ -29,15 +28,14 @@ const std::vector<navigation::VehiclePose>& PathTracker::getGlobalPath() const
 
 int PathTracker::findNearestPose() const
 {
-    double minDistance = 1e9; int minIndex = -1;
-    for (size_t i = 0; i < globalPath.size(); i++)
-    {
+    double minDistance = 1e9;
+    int minIndex = -1;
+    for (size_t i = 0; i < globalPath.size(); i++) {
         double currentDistance = globalPath[i].euclideanDistanceTo(vehiclePose);
-        if (currentDistance < minDistance)
-        {
+        if (currentDistance < minDistance) {
             minDistance = currentDistance;
             minIndex = i;
         }
-    } 
+    }
     return minIndex;
 }

@@ -1,25 +1,21 @@
 #pragma once
-#include <vector>
 #include <Eigen/Dense>
 #include <opencv2/core.hpp>
+#include <vector>
+
 #include "sensor_msgs/msg/laser_scan.hpp"
 
 // Corner extractor backed by OpenCV's goodFeaturesToTrack (Shi-Tomasi / Harris)
-// corner detector. 
+// corner detector.
 
 // The laser scan is rasterized into an occupancy image, corner
 // features are detected on that image, then mapped back into the laser frame.
-class CornerDetector {
+class CornerDetector
+{
 public:
-    CornerDetector(double mapResolution     = 0.05,
-                   double mapRange          = 6.0,
-                   int    maxCorners        = 100,
-                   double qualityLevel      = 0.15,
-                   double minDistance       = 0.3,
-                   int    blockSize         = 3,
-                   bool   useHarrisDetector = false,
-                   double harrisK           = 0.04,
-                   int    wallThickness     = 2,
+    CornerDetector(double mapResolution = 0.05, double mapRange = 6.0, int maxCorners = 100,
+                   double qualityLevel = 0.15, double minDistance = 0.3, int blockSize = 3,
+                   bool useHarrisDetector = false, double harrisK = 0.04, int wallThickness = 2,
                    double minCornerDistance = 0.5);
 
     // Returns corner positions in the laser frame
@@ -40,12 +36,12 @@ private:
 
     double mapResolution;      // metres per pixel
     double mapRange;           // half-extent (m) of the square rasterized region
-    int    maxCorners;         // max corners goodFeaturesToTrack returns
+    int maxCorners;            // max corners goodFeaturesToTrack returns
     double qualityLevel;       // minimal accepted quality of corners (0..1)
     double minDistance;        // minimum spacing (m) between returned corners
-    int    blockSize;          // neighbourhood size for the corner covariation matrix
-    bool   useHarrisDetector;  // use Harris response instead of Shi-Tomasi minimal eigenvalue
+    int blockSize;             // neighbourhood size for the corner covariation matrix
+    bool useHarrisDetector;    // use Harris response instead of Shi-Tomasi minimal eigenvalue
     double harrisK;            // Harris free parameter (only used when useHarrisDetector)
-    int    wallThickness;      // dilation radius (px) used to thicken rasterized walls
+    int wallThickness;         // dilation radius (px) used to thicken rasterized walls
     double minCornerDistance;  // discard corners closer than this to the sensor origin
 };

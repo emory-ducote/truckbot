@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    name: Format & lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install formatters / linters
+        run: |
+          uv tool install --force black==26.12.0
+          uv tool install --force ruff==0.17.8
+          uv tool install --force clang-format==23.1.8
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install cppcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cppcheck
+      - name: Check formatting and lint
+        run: ./scripts/check_format.sh
+
+  build-test:
+    name: Build & test (ROS 2 Jazzy)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Rewrite submodule SSH URLs to HTTPS
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install ROS 2 Jazzy and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            curl gnupg lsb-release software-properties-common
+          sudo add-apt-repository -y universe
+          curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+            -o /usr/share/keyrings/ros-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(. /etc/os-release && echo $UBUNTU_CODENAME) main" \
+            | sudo tee /etc/apt/sources.list.d/ros2.list > /dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ros-jazzy-desktop \
+            ros-jazzy-ament-cmake-gtest \
+            ros-jazzy-rosidl-default-generators \
+            python3-colcon-common-extensions \
+            python3-flask python3-yaml \
+            libeigen3-dev libfmt-dev libspdlog-dev \
+            libopencv-dev libtbb-dev libyaml-cpp-dev libgtest-dev
+      # lgpio-backed executables (motor/encoder drivers, IMU) are ARM-only
+      # in their CMakeLists, so x86_64 CI builds only the rest.
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --symlink-install
+      - name: Test
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          source install/setup.bash
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: colcon-test-results
+          path: build/**/test_results/**
+          if-no-files-found: ignore

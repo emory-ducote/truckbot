@@ -15,40 +15,43 @@ class Dashboard:
         self.modules = []
         self.received = None
 
-    def updateStatus(self, state, modules):
-        # state is a name like 'GOOD', modules is a list of {'name', 'state', 'detail', 'stamp'} dicts
+    def update_status(self, state, modules):
+        # state is a name like 'GOOD'; modules is a list of dicts with
+        # 'name', 'state', 'detail', and 'stamp' keys
         with self.lock:
             self.state = state
             self.modules = modules
             self.received = time.monotonic()
 
-    def getStatus(self):
+    def get_status(self):
         with self.lock:
             if self.received is None:
-                return {'age': None, 'state': 'INIT', 'modules': []}
+                return {"age": None, "state": "INIT", "modules": []}
             return {
-                'age': time.monotonic() - self.received,
-                'state': self.state,
-                'modules': self.modules,
+                "age": time.monotonic() - self.received,
+                "state": self.state,
+                "modules": self.modules,
             }
 
-    def createApp(self):
+    def create_app(self):
         app = Flask(__name__)
-        logging.getLogger('werkzeug').setLevel(logging.ERROR)  # silence per-request logs from polling
+        logging.getLogger("werkzeug").setLevel(
+            logging.ERROR
+        )  # silence per-request logs from polling
 
-        @app.route('/')
+        @app.route("/")
         def index():
-            return render_template('index.html')
+            return render_template("index.html")
 
-        @app.route('/status')
+        @app.route("/status")
         def status():
-            return jsonify(self.getStatus())
+            return jsonify(self.get_status())
 
-        @app.route('/deliver', methods=['POST'])
+        @app.route("/deliver", methods=["POST"])
         def deliver():
             if self.deliver is None:
-                return jsonify({'success': False, 'message': 'deliver not available'})
+                return jsonify({"success": False, "message": "deliver not available"})
             success, message = self.deliver()
-            return jsonify({'success': success, 'message': message})
+            return jsonify({"success": success, "message": message})
 
         return app

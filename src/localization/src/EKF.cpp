@@ -1,21 +1,27 @@
-#include <vector>
-#include <iostream>
 #include <fmt/format.h>
+#include <iostream>
 #include <spdlog/spdlog.h>
-#include "spdlog/fmt/ostr.h"
+#include <vector>
+
 #include "EKF.h"
+#include "spdlog/fmt/ostr.h"
 
 using namespace Eigen;
 using namespace LocalizationHelpers;
 using namespace std;
 
-EKF::EKF(Vector3d x, MatrixXd P, double a1, double a2, double a3, double a4) :
-            x(x), P(P), alpha_1(a1), alpha_2(a2), alpha_3(a3), alpha_4(a4) {
-            }
+EKF::EKF(Vector3d x, MatrixXd P, double a1, double a2, double a3, double a4)
+    : x(x), P(P), alpha_1(a1), alpha_2(a2), alpha_3(a3), alpha_4(a4)
+{
+}
 
-EKF::~EKF() {}
+EKF::~EKF()
+{
+}
 
-MatrixXd EKF::generate_Gt(const Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
+MatrixXd EKF::generate_Gt(const Vector3d& u_t_1, const float& v_t, const float& w_t,
+                          const double& dt)
+{
     Matrix3d Gt = Matrix3d::Identity();
     double prev_theta = u_t_1[2];
 
@@ -26,16 +32,18 @@ MatrixXd EKF::generate_Gt(const Vector3d& u_t_1, const float& v_t, const float& 
     return Gt;
 }
 
-MatrixXd EKF::generate_Vt(const Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
+MatrixXd EKF::generate_Vt(const Vector3d& u_t_1, const float& v_t, const float& w_t,
+                          const double& dt)
+{
     MatrixXd Vt = MatrixXd::Zero(3, 2);
     double prev_theta = u_t_1[2];
 
     Vt(0, 0) = (-sin(prev_theta) + sin(prev_theta + w_t * dt)) / w_t;
-    Vt(0, 1) = (( v_t * (sin(prev_theta) - sin(prev_theta + w_t * dt))) / pow(w_t,2)) + 
-               (( v_t * cos(prev_theta + w_t * dt) * dt) / w_t);
+    Vt(0, 1) = ((v_t * (sin(prev_theta) - sin(prev_theta + w_t * dt))) / pow(w_t, 2)) +
+               ((v_t * cos(prev_theta + w_t * dt) * dt) / w_t);
     Vt(1, 0) = (cos(prev_theta) - cos(prev_theta + w_t * dt)) / w_t;
-    Vt(1, 1) = (( - v_t * (cos(prev_theta) - cos(prev_theta + w_t * dt))) / pow(w_t,2)) + 
-               (( v_t * sin(prev_theta + w_t * dt) * dt) / w_t);
+    Vt(1, 1) = ((-v_t * (cos(prev_theta) - cos(prev_theta + w_t * dt))) / pow(w_t, 2)) +
+               ((v_t * sin(prev_theta + w_t * dt) * dt) / w_t);
     Vt(2, 0) = 0;
     Vt(2, 1) = dt;
 
@@ -43,7 +51,8 @@ MatrixXd EKF::generate_Vt(const Vector3d& u_t_1, const float& v_t, const float& 
     return Vt;
 }
 
-MatrixXd EKF::generate_Mt(const float& v_t, const float& w_t) {
+MatrixXd EKF::generate_Mt(const float& v_t, const float& w_t)
+{
     MatrixXd Mt = MatrixXd::Zero(2, 2);
     Mt(0, 0) = (alpha_1 * (pow(v_t, 2))) + (alpha_2 * (pow(w_t, 2)));
     Mt(1, 1) = (alpha_3 * (pow(v_t, 2))) + (alpha_4 * (pow(w_t, 2)));
@@ -52,7 +61,8 @@ MatrixXd EKF::generate_Mt(const float& v_t, const float& w_t) {
     return Mt;
 }
 
-void EKF::predict(const Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
+void EKF::predict(const Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt)
+{
     double prev_theta = u_t_1[2];
     MatrixXd Gt, Vt, Mt;
 
@@ -60,19 +70,19 @@ void EKF::predict(const Vector3d& u_t_1, const float& v_t, const float& w_t, con
     Vt = generate_Vt(u_t_1, v_t, w_t, dt);
     Mt = generate_Mt(v_t, w_t);
 
-    Vector3d position_prediction(((-v_t / w_t) * sin(prev_theta)) + ((v_t / w_t) * sin(prev_theta + w_t * dt)), 
-                                 ((v_t / w_t) * cos(prev_theta)) - ((v_t / w_t) * cos(prev_theta + w_t * dt)),
-                                  w_t * dt); 
+    Vector3d position_prediction(
+        ((-v_t / w_t) * sin(prev_theta)) + ((v_t / w_t) * sin(prev_theta + w_t * dt)),
+        ((v_t / w_t) * cos(prev_theta)) - ((v_t / w_t) * cos(prev_theta + w_t * dt)), w_t * dt);
     this->x = this->x + position_prediction;
     this->x[2] = wrapAngle(this->x[2]);
-    this->P = Gt * this->P * Gt.transpose() + Vt * Mt * Vt.transpose(); 
+    this->P = Gt * this->P * Gt.transpose() + Vt * Mt * Vt.transpose();
 
     spdlog::debug("Predicted position: {}\n", this->x.transpose());
     spdlog::debug("Predicted covariance P: \n {}\n", this->P);
-
 }
 
-void EKF::ekf_loop(Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt) {
+void EKF::ekf_loop(Vector3d& u_t_1, const float& v_t, const float& w_t, const double& dt)
+{
     if (!(dt > 0.0)) {
         spdlog::warn("ekf_loop: non-positive dt {}, skipping predict", dt);
         return;
