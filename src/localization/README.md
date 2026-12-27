@@ -73,7 +73,7 @@ Dead-reckoning odometry filter. Integrates the wheel-encoder linear velocity fro
 Landmark-based SLAM using a FastSLAM-style particle filter. Each particle maintains its own landmark map, updated from LiDAR cluster detections. Motion is driven by encoder odometry. The highest-weight particle's pose is published as the best estimate.
 
 - **Subscribed topics:**
-  - `/cluster_markers` (`visualization_msgs/msg/MarkerArray`): detected object clusters from `perception/feature_detection`
+  - `/cluster_markers` (`visualization_msgs/msg/MarkerArray`): corner landmark detections from `perception/corner_detector`
   - `/odom` (`geometry_msgs/msg/Twist`): wheel encoder velocity from `control/encoder_driver`
 - **Published topics:**
   - `/heaviest_particle_pose` (`geometry_msgs/msg/PoseStamped`): pose of the highest-weight particle

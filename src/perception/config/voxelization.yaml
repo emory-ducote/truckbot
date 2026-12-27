@@ -1,3 +1,0 @@
-voxelization:
-  ros__parameters:
-    voxel_size: 0.1

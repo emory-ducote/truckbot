@@ -18,9 +18,7 @@ find_package(std_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(visualization_msgs REQUIRED)
 find_package(fmt REQUIRED)
-find_package(laser_geometry REQUIRED)
-find_package(pcl_conversions REQUIRED)
-find_package(PCL REQUIRED)
+find_package(Eigen3 3.3 REQUIRED)
 find_package(OpenCV REQUIRED)
 
 
@@ -28,34 +26,14 @@ INCLUDE_DIRECTORIES(
   include
 )
 
-add_executable(feature_detector
-  src/FeatureDetectionMiddleware.cpp
-  src/FeatureDetection.cpp
-)
-
-target_link_libraries(feature_detector fmt::fmt)
-ament_target_dependencies(feature_detector rclcpp truckbot_msgs sensor_msgs laser_geometry 
-                                           visualization_msgs pcl_conversions PCL)
-  
-add_executable(voxelization
-  src/VoxelizationMiddleware.cpp
-  src/Voxelization.cpp
-)
-
-target_link_libraries(voxelization fmt::fmt)
-ament_target_dependencies(voxelization rclcpp truckbot_msgs sensor_msgs laser_geometry 
-                                           visualization_msgs pcl_conversions PCL)
-
 add_executable(corner_detector
   src/CornerDetectorMiddleware.cpp
   src/CornerDetector.cpp
 )
-target_link_libraries(corner_detector ${OpenCV_LIBS})
+target_link_libraries(corner_detector ${OpenCV_LIBS} Eigen3::Eigen)
 ament_target_dependencies(corner_detector rclcpp truckbot_msgs sensor_msgs visualization_msgs OpenCV)
 
 install(TARGETS
-  feature_detector
-  voxelization
   corner_detector
   DESTINATION lib/${PROJECT_NAME})
 
