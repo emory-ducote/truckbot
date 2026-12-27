@@ -64,8 +64,9 @@ and every pull request:
 
 - **Format & lint** — `./scripts/check_format.sh` (black, ruff, clang-format, cppcheck)
 - **Build & test** — `colcon build` + `colcon test` on ROS 2 Jazzy / Ubuntu 24.04,
-  with test results uploaded as an artifact on failure. The ARM-only
-  `lgpio` executables are skipped on the x86_64 runner.
+  on both `amd64` and `arm64` runners (the ARM job also builds the
+  `lgpio`-backed motor/encoder/IMU executables), with test results uploaded
+  as an artifact on failure.
 
 ## Visualization & Tooling
 

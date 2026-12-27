@@ -32,8 +32,18 @@ jobs:
         run: ./scripts/check_format.sh
 
   build-test:
-    name: Build & test (ROS 2 Jazzy)
-    runs-on: ubuntu-24.04
+    name: Build & test (ROS 2 Jazzy, ${{ matrix.name }})
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: amd64
+            runs-on: ubuntu-24.04
+            arch: x86_64
+          - name: arm64
+            runs-on: ubuntu-24.04-arm
+            arch: arm64
     steps:
       - name: Rewrite submodule SSH URLs to HTTPS
         run: git config --global url."https://github.com/".insteadOf "git@github.com:"
@@ -59,8 +69,11 @@ jobs:
             python3-flask python3-yaml \
             libeigen3-dev libfmt-dev libspdlog-dev \
             libopencv-dev libtbb-dev libyaml-cpp-dev libgtest-dev
-      # lgpio-backed executables (motor/encoder drivers, IMU) are ARM-only
-      # in their CMakeLists, so x86_64 CI builds only the rest.
+      # lgpio-backed executables (motor/encoder drivers, IMU) only build on
+      # ARM (see the arm/aarch64 checks in their CMakeLists).
+      - name: Install lgpio (ARM only)
+        if: matrix.arch == 'arm64'
+        run: sudo apt-get install -y --no-install-recommends liblgpio-dev
       - name: Build
         run: |
           source /opt/ros/jazzy/setup.bash
@@ -75,6 +88,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: colcon-test-results
+          name: colcon-test-results-${{ matrix.name }}
           path: build/**/test_results/**
           if-no-files-found: ignore
