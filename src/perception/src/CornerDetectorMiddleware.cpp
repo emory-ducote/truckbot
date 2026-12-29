@@ -1,45 +1,42 @@
-#include "rclcpp/rclcpp.hpp"
-#include "truckbot_msgs/msg/heartbeat.hpp"
-#include "sensor_msgs/msg/laser_scan.hpp"
 #include <visualization_msgs/msg/marker_array.hpp>
+
 #include "CornerDetector.h"
+#include "rclcpp/rclcpp.hpp"
+#include "sensor_msgs/msg/laser_scan.hpp"
+#include "truckbot_msgs/msg/heartbeat.hpp"
 
 class CornerDetectorMiddleware : public rclcpp::Node
 {
 public:
     CornerDetectorMiddleware() : Node("corner_detector")
     {
-        heartbeat_pub_ = this->create_publisher<truckbot_msgs::msg::Heartbeat>("/health/heartbeat", 10);
-        heartbeat_timer_ = this->create_wall_timer(
-                std::chrono::seconds(1), std::bind(&CornerDetectorMiddleware::heartbeat_callback, this));
+        heartbeat_pub_ =
+            this->create_publisher<truckbot_msgs::msg::Heartbeat>("/health/heartbeat", 10);
+        heartbeat_timer_ =
+            this->create_wall_timer(std::chrono::seconds(1),
+                                    std::bind(&CornerDetectorMiddleware::heartbeat_callback, this));
         heartbeat_callback();  // publish INIT immediately so the monitor knows this node exists
-        double mapResolution     = declare_parameter<double>("map_resolution",      0.05);
-        double mapRange          = declare_parameter<double>("map_range",           6.0);
-        int    maxCorners        = declare_parameter<int>   ("max_corners",         100);
-        double qualityLevel      = declare_parameter<double>("quality_level",       0.15);
-        double minDistance       = declare_parameter<double>("min_distance",        0.3);
-        int    blockSize         = declare_parameter<int>   ("block_size",          3);
-        bool   useHarrisDetector = declare_parameter<bool>  ("use_harris_detector", false);
-        double harrisK           = declare_parameter<double>("harris_k",            0.04);
-        int    wallThickness     = declare_parameter<int>   ("wall_thickness",      2);
+        double mapResolution = declare_parameter<double>("map_resolution", 0.05);
+        double mapRange = declare_parameter<double>("map_range", 6.0);
+        int maxCorners = declare_parameter<int>("max_corners", 100);
+        double qualityLevel = declare_parameter<double>("quality_level", 0.15);
+        double minDistance = declare_parameter<double>("min_distance", 0.3);
+        int blockSize = declare_parameter<int>("block_size", 3);
+        bool useHarrisDetector = declare_parameter<bool>("use_harris_detector", false);
+        double harrisK = declare_parameter<double>("harris_k", 0.04);
+        int wallThickness = declare_parameter<int>("wall_thickness", 2);
         double minCornerDistance = declare_parameter<double>("min_corner_distance", 0.5);
 
-        cornerDetector = std::make_shared<CornerDetector>(mapResolution,
-                                                      mapRange,
-                                                      maxCorners,
-                                                      qualityLevel,
-                                                      minDistance,
-                                                      blockSize,
-                                                      useHarrisDetector,
-                                                      harrisK,
-                                                      wallThickness,
-                                                      minCornerDistance);
+        cornerDetector = std::make_shared<CornerDetector>(
+            mapResolution, mapRange, maxCorners, qualityLevel, minDistance, blockSize,
+            useHarrisDetector, harrisK, wallThickness, minCornerDistance);
 
         scan_sub_ = create_subscription<sensor_msgs::msg::LaserScan>(
             "/scan", 10,
             std::bind(&CornerDetectorMiddleware::scanCallback, this, std::placeholders::_1));
 
-        corner_pub_ = create_publisher<visualization_msgs::msg::MarkerArray>("/cluster_markers", 10);
+        corner_pub_ =
+            create_publisher<visualization_msgs::msg::MarkerArray>("/cluster_markers", 10);
 
         RCLCPP_INFO(get_logger(), "Corner detector node ready");
     }
@@ -61,7 +58,8 @@ private:
         try {
             corners = cornerDetector->extractCorners(*msg);
         } catch (const std::exception& e) {
-            RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 2000, "Corner extraction failed: %s", e.what());
+            RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 2000, "Corner extraction failed: %s",
+                                  e.what());
             health_state_ = truckbot_msgs::msg::Heartbeat::FAILED;
             health_detail_ = e.what();
             return;
@@ -72,11 +70,11 @@ private:
         for (const auto& corner : corners) {
             visualization_msgs::msg::Marker m;
             m.header.frame_id = "laser";
-            m.header.stamp    = msg->header.stamp;
-            m.ns              = "corners";
-            m.id              = id++;
-            m.type            = visualization_msgs::msg::Marker::SPHERE;
-            m.action          = visualization_msgs::msg::Marker::ADD;
+            m.header.stamp = msg->header.stamp;
+            m.ns = "corners";
+            m.id = id++;
+            m.type = visualization_msgs::msg::Marker::SPHERE;
+            m.action = visualization_msgs::msg::Marker::ADD;
             m.pose.position.x = corner.x();
             m.pose.position.y = corner.y();
             m.pose.position.z = 0.0;

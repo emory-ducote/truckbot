@@ -1,5 +1,4 @@
 #include "AStarPlanner.h"
-
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -8,20 +7,16 @@
 #include <unordered_map>
 #include <unordered_set>
 
-AStarPlanner::AStarPlanner(int8_t costThresh)
-    : costThresh(costThresh)
+AStarPlanner::AStarPlanner(int8_t costThresh) : costThresh(costThresh)
 {
 }
 
-AStarPlanner::~AStarPlanner() {}
+AStarPlanner::~AStarPlanner()
+{
+}
 
-
-void AStarPlanner::setCosts(const std::vector<int8_t>& costs,
-                            double resolution,
-                            int width,
-                            int height,
-                            double originX,
-                            double originY)
+void AStarPlanner::setCosts(const std::vector<int8_t>& costs, double resolution, int width,
+                            int height, double originX, double originY)
 {
     this->costs = costs;
     this->resolution = resolution;
@@ -31,8 +26,8 @@ void AStarPlanner::setCosts(const std::vector<int8_t>& costs,
     this->originY = originY;
 }
 
-
-double AStarPlanner::distanceHeuristic(int firstCol, int firstRow, int secondCol, int secondRow) const
+double AStarPlanner::distanceHeuristic(int firstCol, int firstRow, int secondCol,
+                                       int secondRow) const
 {
     double dx = static_cast<double>(firstCol - secondCol);
     double dy = static_cast<double>(firstRow - secondRow);
@@ -54,7 +49,8 @@ void AStarPlanner::setCostWeight(double weight)
     this->costWeight = weight;
 }
 
-std::pair<int, int> AStarPlanner::nearestFreeCell(const std::pair<int, int>& cell, int maxRadiusCells) const
+std::pair<int, int> AStarPlanner::nearestFreeCell(const std::pair<int, int>& cell,
+                                                  int maxRadiusCells) const
 {
     if (isFree(cell.first, cell.second)) {
         return cell;
@@ -78,12 +74,8 @@ std::pair<int, int> AStarPlanner::nearestFreeCell(const std::pair<int, int>& cel
 
 std::vector<std::pair<int, int>> AStarPlanner::getNeighbors(int col, int row)
 {
-    static const int offsets[8][2] = {
-        {1, 0}, {-1, 0},
-        {0, 1}, {0, -1},
-        {1, 1}, {-1, -1},
-        {1, -1}, {-1, 1}
-    };
+    static const int offsets[8][2] = {{1, 0}, {-1, 0},  {0, 1},  {0, -1},
+                                      {1, 1}, {-1, -1}, {1, -1}, {-1, 1}};
 
     std::vector<std::pair<int, int>> neighbors;
     for (const auto& offset : offsets) {
@@ -96,8 +88,8 @@ std::vector<std::pair<int, int>> AStarPlanner::getNeighbors(int col, int row)
     return neighbors;
 }
 
-
-std::vector<std::pair<int, int>> AStarPlanner::reconstructPath(std::shared_ptr<AStarNode> goalNode) const
+std::vector<std::pair<int, int>> AStarPlanner::reconstructPath(
+    std::shared_ptr<AStarNode> goalNode) const
 {
     std::vector<std::pair<int, int>> path;
     std::shared_ptr<AStarNode> current = goalNode;
@@ -122,12 +114,12 @@ std::vector<std::pair<int, int>> AStarPlanner::findPath(const std::pair<int, int
     const int startIdx = index(start.first, start.second);
     const int goalIdx = index(goal.first, goal.second);
 
-    auto startNode = std::make_shared<AStarNode>(start.first, start.second, 0.0,
+    auto startNode = std::make_shared<AStarNode>(
+        start.first, start.second, 0.0,
         distanceHeuristic(start.first, start.second, goal.first, goal.second));
 
-    std::priority_queue<std::pair<double, int>,
-                        std::vector<std::pair<double, int>>,
-                        std::greater<>> openList;
+    std::priority_queue<std::pair<double, int>, std::vector<std::pair<double, int>>, std::greater<>>
+        openList;
     openList.emplace(startNode->f, startIdx);
 
     std::unordered_map<int, std::shared_ptr<AStarNode>> openDict;
@@ -150,29 +142,27 @@ std::vector<std::pair<int, int>> AStarPlanner::findPath(const std::pair<int, int
 
         auto currentNode = openDict[currentIdx];
 
-        for (const auto& [neighborCol, neighborRow] : getNeighbors(currentNode->col, currentNode->row)) {
+        for (const auto& [neighborCol, neighborRow] :
+             getNeighbors(currentNode->col, currentNode->row)) {
             const int neighborIdx = index(neighborCol, neighborRow);
-            if (closedSet.count(neighborIdx))
-            {
+            if (closedSet.count(neighborIdx)) {
                 continue;
             }
 
             // Penalize stepping into costly cells so paths prefer clearance over hugging obstacles
             double neighborCost = std::max<int>(costs[neighborIdx], 0) / 100.0;
-            auto tempG = currentNode->g +
-                           distanceHeuristic(currentNode->col, currentNode->row, neighborCol, neighborRow) *
-                           (1.0 + costWeight * neighborCost);
+            auto tempG = currentNode->g + distanceHeuristic(currentNode->col, currentNode->row,
+                                                            neighborCol, neighborRow) *
+                                              (1.0 + costWeight * neighborCost);
 
-
-            if (!openDict.count(neighborIdx)) 
-            {
-                auto neighborNode = std::make_shared<AStarNode>(neighborCol, neighborRow, tempG,
-                                    distanceHeuristic(neighborCol, neighborRow, goal.first, goal.second), currentNode);
+            if (!openDict.count(neighborIdx)) {
+                auto neighborNode = std::make_shared<AStarNode>(
+                    neighborCol, neighborRow, tempG,
+                    distanceHeuristic(neighborCol, neighborRow, goal.first, goal.second),
+                    currentNode);
                 openDict[neighborIdx] = neighborNode;
                 openList.emplace(neighborNode->f, neighborIdx);
-            }
-            else if (tempG < openDict[neighborIdx]->g)
-            {
+            } else if (tempG < openDict[neighborIdx]->g) {
                 auto neighborNode = openDict[neighborIdx];
                 neighborNode->g = tempG;
                 neighborNode->f = tempG + neighborNode->h;
@@ -181,7 +171,6 @@ std::vector<std::pair<int, int>> AStarPlanner::findPath(const std::pair<int, int
             }
         }
     }
-
 
     return {};
 }

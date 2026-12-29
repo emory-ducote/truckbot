@@ -1,18 +1,10 @@
 #include "OccupancyGrid.h"
-
 #include <algorithm>
 #include <cmath>
 
-OccupancyGrid::OccupancyGrid(double resolution,
-                             int width,
-                             int height,
-                             double origin_x,
-                             double origin_y,
-                             double log_odds_occupied,
-                             double log_odds_free,
-                             double log_odds_min,
-                             double log_odds_max,
-                             double max_range,
+OccupancyGrid::OccupancyGrid(double resolution, int width, int height, double origin_x,
+                             double origin_y, double log_odds_occupied, double log_odds_free,
+                             double log_odds_min, double log_odds_max, double max_range,
                              double min_range)
     : resolution(resolution),
       width(width),
@@ -29,40 +21,50 @@ OccupancyGrid::OccupancyGrid(double resolution,
 {
 }
 
-OccupancyGrid::~OccupancyGrid() {}
+OccupancyGrid::~OccupancyGrid()
+{
+}
 
-void OccupancyGrid::integrateScan(const Vector3d& sensor_pose,
-                                  const std::vector<float>& ranges,
-                                  double angle_min,
-                                  double angle_increment)
+void OccupancyGrid::integrateScan(const Vector3d& sensor_pose, const std::vector<float>& ranges,
+                                  double angle_min, double angle_increment)
 {
     float angle = angle_min;
-    for (size_t i = 0; i < ranges.size(); ++i, angle += angle_increment)
-    {
+    for (size_t i = 0; i < ranges.size(); ++i, angle += angle_increment) {
         float r = ranges[i];
-        int endRow; int endCol; int egoRow; int egoCol;
-        bool valid = !std::isnan(r) && !std::isinf(r)
-                     && r >= minRange && r > 0.0 && r <= maxRange;
-        if (!valid) continue;
+        int endRow;
+        int endCol;
+        int egoRow;
+        int egoCol;
+        bool valid = !std::isnan(r) && !std::isinf(r) && r >= minRange && r > 0.0 && r <= maxRange;
+        if (!valid)
+            continue;
 
-        double beam_angle = sensor_pose.z() + angle;   // yaw + beam bearing
+        double beam_angle = sensor_pose.z() + angle;  // yaw + beam bearing
         if (!worldToCell(sensor_pose.x() + r * std::cos(beam_angle),
-                         sensor_pose.y() + r * std::sin(beam_angle),
-                         endCol, endRow)) continue;
-        if (!worldToCell(sensor_pose.x(), sensor_pose.y(), egoCol, egoRow)) continue;
+                         sensor_pose.y() + r * std::sin(beam_angle), endCol, endRow))
+            continue;
+        if (!worldToCell(sensor_pose.x(), sensor_pose.y(), egoCol, egoRow))
+            continue;
 
         int dx = abs(endRow - egoRow);
         int sx = egoRow < endRow ? 1 : -1;
         int dy = abs(endCol - egoCol);
         int sy = egoCol < endCol ? 1 : -1;
-        int err = dx - dy;   
+        int err = dx - dy;
 
-        int x = egoRow; int y = egoCol;
+        int x = egoRow;
+        int y = egoCol;
         while (x != endRow || y != endCol) {
             updateCell(y, x, logOddsFree);
             int e2 = 2 * err;
-            if (e2 > -dy) { err -= dy; x += sx; }
-            if (e2 <  dx) { err += dx; y += sy; }
+            if (e2 > -dy) {
+                err -= dy;
+                x += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y += sy;
+            }
         }
         updateCell(endCol, endRow, logOddsOccupied);
     }
@@ -71,10 +73,8 @@ void OccupancyGrid::integrateScan(const Vector3d& sensor_pose,
 std::vector<int8_t> OccupancyGrid::toOccupancyData() const
 {
     std::vector<int8_t> rosOccupancy(logOdds.size());
-    for (size_t i = 0; i < logOdds.size(); i++)
-    {
-        if (logOdds[i] == 0.0)
-        {
+    for (size_t i = 0; i < logOdds.size(); i++) {
+        if (logOdds[i] == 0.0) {
             rosOccupancy[i] = -1;
             continue;
         }
@@ -88,8 +88,7 @@ bool OccupancyGrid::worldToCell(double x, double y, int& col, int& row) const
 {
     int colCalc = static_cast<int>(std::floor((x - originX) / resolution));
     int rowCalc = static_cast<int>(std::floor((y - originY) / resolution));
-    if ((colCalc < 0) || (colCalc >= width) || (rowCalc < 0) || (rowCalc >= height))
-    {
+    if ((colCalc < 0) || (colCalc >= width) || (rowCalc < 0) || (rowCalc >= height)) {
         col = -1;
         row = -1;
         return false;

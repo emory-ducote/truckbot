@@ -1,10 +1,11 @@
 #include "TfPoseLookup.h"
-
 #include <cmath>
 
-namespace navigation {
+namespace navigation
+{
 
-namespace {
+namespace
+{
 
 VehiclePose toPlanarPose(const geometry_msgs::msg::Transform& t)
 {
@@ -13,7 +14,7 @@ VehiclePose toPlanarPose(const geometry_msgs::msg::Transform& t)
     return VehiclePose(t.translation.x, t.translation.y, yaw);
 }
 
-}
+}  // namespace
 
 TfPoseLookup::TfPoseLookup(rclcpp::Node& node, const TfPoseLookupConfig& config)
     : node(node), config(config)
@@ -29,19 +30,21 @@ std::optional<VehiclePose> TfPoseLookup::lookup()
     // stamp, freezing the pose between particle filter updates.
     geometry_msgs::msg::TransformStamped globalOdom, odomBase;
     try {
-        globalOdom = tfBuffer->lookupTransform(config.globalFrame, config.odomFrame, tf2::TimePointZero);
-        odomBase = tfBuffer->lookupTransform(config.odomFrame, config.baseFrame, tf2::TimePointZero);
+        globalOdom =
+            tfBuffer->lookupTransform(config.globalFrame, config.odomFrame, tf2::TimePointZero);
+        odomBase =
+            tfBuffer->lookupTransform(config.odomFrame, config.baseFrame, tf2::TimePointZero);
     } catch (const tf2::TransformException& e) {
-        RCLCPP_WARN_THROTTLE(node.get_logger(), *node.get_clock(), 2000,
-                             "%s unavailable: %s", chainName().c_str(), e.what());
+        RCLCPP_WARN_THROTTLE(node.get_logger(), *node.get_clock(), 2000, "%s unavailable: %s",
+                             chainName().c_str(), e.what());
         return std::nullopt;
     }
 
     // Per-link lookups never reject an old correction, so check that localization is still alive
     double correctionAge = (node.now() - rclcpp::Time(globalOdom.header.stamp)).seconds();
     if (correctionAge > config.maxCorrectionAge) {
-        RCLCPP_WARN_THROTTLE(node.get_logger(), *node.get_clock(), 2000,
-                             "%s->%s is %.1fs old", config.globalFrame.c_str(), config.odomFrame.c_str(), correctionAge);
+        RCLCPP_WARN_THROTTLE(node.get_logger(), *node.get_clock(), 2000, "%s->%s is %.1fs old",
+                             config.globalFrame.c_str(), config.odomFrame.c_str(), correctionAge);
         return std::nullopt;
     }
 
@@ -53,4 +56,4 @@ std::string TfPoseLookup::chainName() const
     return config.globalFrame + "->" + config.baseFrame;
 }
 
-}
+}  // namespace navigation

@@ -4,27 +4,22 @@
 
 using Eigen::Vector2d;
 
-CornerDetector::CornerDetector(double mapResolution,
-                               double mapRange,
-                               int    maxCorners,
-                               double qualityLevel,
-                               double minDistance,
-                               int    blockSize,
-                               bool   useHarrisDetector,
-                               double harrisK,
-                               int    wallThickness,
+CornerDetector::CornerDetector(double mapResolution, double mapRange, int maxCorners,
+                               double qualityLevel, double minDistance, int blockSize,
+                               bool useHarrisDetector, double harrisK, int wallThickness,
                                double minCornerDistance)
-    : mapResolution(mapResolution)
-    , mapRange(mapRange)
-    , maxCorners(maxCorners)
-    , qualityLevel(qualityLevel)
-    , minDistance(minDistance)
-    , blockSize(blockSize)
-    , useHarrisDetector(useHarrisDetector)
-    , harrisK(harrisK)
-    , wallThickness(wallThickness)
-    , minCornerDistance(minCornerDistance)
-{}
+    : mapResolution(mapResolution),
+      mapRange(mapRange),
+      maxCorners(maxCorners),
+      qualityLevel(qualityLevel),
+      minDistance(minDistance),
+      blockSize(blockSize),
+      useHarrisDetector(useHarrisDetector),
+      harrisK(harrisK),
+      wallThickness(wallThickness),
+      minCornerDistance(minCornerDistance)
+{
+}
 
 int CornerDetector::imageSize() const
 {
@@ -33,7 +28,7 @@ int CornerDetector::imageSize() const
 
 cv::Mat CornerDetector::rasterizeScan(const sensor_msgs::msg::LaserScan& scan) const
 {
-    const int    size   = imageSize();
+    const int size = imageSize();
     const double center = size / 2.0;
 
     cv::Mat occupancy = cv::Mat::zeros(size, size, CV_8UC1);
@@ -41,9 +36,9 @@ cv::Mat CornerDetector::rasterizeScan(const sensor_msgs::msg::LaserScan& scan) c
     float angle = scan.angle_min;
     for (size_t i = 0; i < scan.ranges.size(); ++i, angle += scan.angle_increment) {
         float r = scan.ranges[i];
-        bool valid = !std::isnan(r) && !std::isinf(r)
-                     && r >= scan.range_min && r <= scan.range_max;
-        if (!valid) continue;
+        bool valid = !std::isnan(r) && !std::isinf(r) && r >= scan.range_min && r <= scan.range_max;
+        if (!valid)
+            continue;
 
         // Image y grows downward, so flip the laser-frame y axis
         int px = static_cast<int>(std::round(center + r * std::cos(angle) / mapResolution));
@@ -64,15 +59,9 @@ cv::Mat CornerDetector::rasterizeScan(const sensor_msgs::msg::LaserScan& scan) c
 std::vector<cv::Point2f> CornerDetector::detectFeatures(const cv::Mat& occupancy) const
 {
     std::vector<cv::Point2f> features;
-    cv::goodFeaturesToTrack(occupancy,
-                            features,
-                            maxCorners,
-                            qualityLevel,
-                            minDistance / mapResolution,
-                            cv::noArray(),
-                            blockSize,
-                            useHarrisDetector,
-                            harrisK);
+    cv::goodFeaturesToTrack(occupancy, features, maxCorners, qualityLevel,
+                            minDistance / mapResolution, cv::noArray(), blockSize,
+                            useHarrisDetector, harrisK);
     return features;
 }
 
@@ -83,8 +72,7 @@ std::vector<Vector2d> CornerDetector::toLaserFrame(const std::vector<cv::Point2f
     std::vector<Vector2d> corners;
     corners.reserve(features.size());
     for (const auto& f : features) {
-        Vector2d c((f.x - center) * mapResolution,
-                   (center - f.y) * mapResolution);
+        Vector2d c((f.x - center) * mapResolution, (center - f.y) * mapResolution);
         if (c.norm() >= minCornerDistance)
             corners.push_back(c);
     }
@@ -93,7 +81,7 @@ std::vector<Vector2d> CornerDetector::toLaserFrame(const std::vector<cv::Point2f
 
 std::vector<Vector2d> CornerDetector::extractCorners(const sensor_msgs::msg::LaserScan& scan)
 {
-    cv::Mat occupancy              = rasterizeScan(scan);
+    cv::Mat occupancy = rasterizeScan(scan);
     std::vector<cv::Point2f> features = detectFeatures(occupancy);
     return toLaserFrame(features);
 }

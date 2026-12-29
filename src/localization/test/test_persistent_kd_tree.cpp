@@ -12,46 +12,52 @@
 // tree on delete (findMin was called with the wrong depth), silently breaking
 // nearest-neighbour search and spawning duplicate landmarks.
 
-#include <gtest/gtest.h>
-
+#include <Eigen/Dense>
 #include <algorithm>
 #include <cmath>
+#include <gtest/gtest.h>
 #include <limits>
 #include <random>
 #include <vector>
-
-#include <Eigen/Dense>
 
 #include "PersistentKDTree.h"
 
 using Eigen::Matrix2d;
 using Eigen::Vector2d;
 
-namespace {
+namespace
+{
 
-std::shared_ptr<const Node> insertPt(std::shared_ptr<const Node> root, double x, double y) {
+std::shared_ptr<const Node> insertPt(std::shared_ptr<const Node> root, double x, double y)
+{
     double p[2] = {x, y};
     return insert(root, p, Matrix2d::Identity());
 }
 
-std::shared_ptr<const Node> deletePt(std::shared_ptr<const Node> root, double x, double y) {
+std::shared_ptr<const Node> deletePt(std::shared_ptr<const Node> root, double x, double y)
+{
     double p[2] = {x, y};
     return deleteNode(root, p);
 }
 
-std::vector<Vector2d> contents(std::shared_ptr<const Node> root) {
+std::vector<Vector2d> contents(std::shared_ptr<const Node> root)
+{
     std::vector<Vector2d> v;
     collectKDTreeLandmarks(root, v);
     return v;
 }
 
 // Brute-force nearest over an explicit point set.
-Vector2d bruteNearest(const std::vector<Vector2d>& pts, const Vector2d& q) {
+Vector2d bruteNearest(const std::vector<Vector2d>& pts, const Vector2d& q)
+{
     double best = std::numeric_limits<double>::infinity();
     Vector2d bestPt = Vector2d::Zero();
     for (const auto& p : pts) {
         double d = (p - q).squaredNorm();
-        if (d < best) { best = d; bestPt = p; }
+        if (d < best) {
+            best = d;
+            bestPt = p;
+        }
     }
     return bestPt;
 }
@@ -59,34 +65,47 @@ Vector2d bruteNearest(const std::vector<Vector2d>& pts, const Vector2d& q) {
 // Verify the KD invariant: at depth d (split dim = d % k), every node in the
 // left subtree has point[dim] < node[dim], and every node in the right subtree
 // has point[dim] >= node[dim].
-bool subtreeRespects(std::shared_ptr<const Node> node, int dim, double bound, bool isLess) {
-    if (!node) return true;
-    if (isLess) { if (!(node->point[dim] < bound)) return false; }
-    else        { if (!(node->point[dim] >= bound)) return false; }
+bool subtreeRespects(std::shared_ptr<const Node> node, int dim, double bound, bool isLess)
+{
+    if (!node)
+        return true;
+    if (isLess) {
+        if (!(node->point[dim] < bound))
+            return false;
+    } else {
+        if (!(node->point[dim] >= bound))
+            return false;
+    }
     return true;  // bound checked per-ancestor by checkInvariant below
 }
 
-bool checkInvariant(std::shared_ptr<const Node> node, unsigned depth = 0) {
-    if (!node) return true;
+bool checkInvariant(std::shared_ptr<const Node> node, unsigned depth = 0)
+{
+    if (!node)
+        return true;
     int dim = depth % k;
     // All nodes in left subtree must be < node on this dim; right must be >=.
     std::vector<Vector2d> leftPts = contents(node->left);
     std::vector<Vector2d> rightPts = contents(node->right);
     for (const auto& p : leftPts)
-        if (!(p[dim] < node->point[dim])) return false;
+        if (!(p[dim] < node->point[dim]))
+            return false;
     for (const auto& p : rightPts)
-        if (!(p[dim] >= node->point[dim])) return false;
+        if (!(p[dim] >= node->point[dim]))
+            return false;
     return checkInvariant(node->left, depth + 1) && checkInvariant(node->right, depth + 1);
 }
 
 }  // namespace
 
-TEST(PersistentKDTree, EmptyTreeNearestIsNull) {
+TEST(PersistentKDTree, EmptyTreeNearestIsNull)
+{
     double q[2] = {0.0, 0.0};
     EXPECT_EQ(findNearest(nullptr, q), nullptr);
 }
 
-TEST(PersistentKDTree, SingleNode) {
+TEST(PersistentKDTree, SingleNode)
+{
     auto root = insertPt(nullptr, 1.0, 2.0);
     double q[2] = {5.0, 5.0};
     const Node* got = findNearest(root, q);
@@ -95,7 +114,8 @@ TEST(PersistentKDTree, SingleNode) {
     EXPECT_DOUBLE_EQ(got->point[1], 2.0);
 }
 
-TEST(PersistentKDTree, InsertIsImmutable) {
+TEST(PersistentKDTree, InsertIsImmutable)
+{
     auto a = insertPt(nullptr, 0.0, 0.0);
     auto b = insertPt(a, 1.0, 1.0);
     // Inserting into `a` must not mutate `a` (copy-on-write).
@@ -103,7 +123,8 @@ TEST(PersistentKDTree, InsertIsImmutable) {
     EXPECT_EQ(contents(b).size(), 2u);
 }
 
-TEST(PersistentKDTree, NearestOnInsertOnlyTreeMatchesBruteForce) {
+TEST(PersistentKDTree, NearestOnInsertOnlyTreeMatchesBruteForce)
+{
     std::mt19937 gen(1);
     std::uniform_real_distribution<> coord(-10.0, 10.0);
     std::shared_ptr<const Node> root = nullptr;
@@ -124,7 +145,8 @@ TEST(PersistentKDTree, NearestOnInsertOnlyTreeMatchesBruteForce) {
     }
 }
 
-TEST(PersistentKDTree, DeleteRemovesExactlyOneNode) {
+TEST(PersistentKDTree, DeleteRemovesExactlyOneNode)
+{
     auto root = insertPt(nullptr, 0, 0);
     root = insertPt(root, 1, 1);
     root = insertPt(root, -1, 2);
@@ -132,17 +154,20 @@ TEST(PersistentKDTree, DeleteRemovesExactlyOneNode) {
     root = deletePt(root, 1, 1);
     EXPECT_EQ(contents(root).size(), 2u);
     // The deleted point is gone; the others remain.
-    for (const auto& p : contents(root)) EXPECT_FALSE(p[0] == 1.0 && p[1] == 1.0);
+    for (const auto& p : contents(root))
+        EXPECT_FALSE(p[0] == 1.0 && p[1] == 1.0);
 }
 
-TEST(PersistentKDTree, DeleteNonexistentIsNoOp) {
+TEST(PersistentKDTree, DeleteNonexistentIsNoOp)
+{
     auto root = insertPt(nullptr, 0, 0);
     root = insertPt(root, 1, 1);
     auto same = deletePt(root, 9, 9);
     EXPECT_EQ(contents(same).size(), 2u);
 }
 
-TEST(PersistentKDTree, DeleteEverythingEmptiesTree) {
+TEST(PersistentKDTree, DeleteEverythingEmptiesTree)
+{
     std::mt19937 gen(2);
     std::uniform_real_distribution<> coord(-5.0, 5.0);
     std::shared_ptr<const Node> root = nullptr;
@@ -152,7 +177,8 @@ TEST(PersistentKDTree, DeleteEverythingEmptiesTree) {
         root = insertPt(root, x, y);
         pts.emplace_back(x, y);
     }
-    for (const auto& p : pts) root = deletePt(root, p[0], p[1]);
+    for (const auto& p : pts)
+        root = deletePt(root, p[0], p[1]);
     EXPECT_EQ(root, nullptr);
     EXPECT_EQ(contents(root).size(), 0u);
 }
@@ -160,7 +186,8 @@ TEST(PersistentKDTree, DeleteEverythingEmptiesTree) {
 // The regression test for the depth bug: after a batch of deletes, the size must
 // be exact, the KD invariant must hold, and nearest-neighbour must still match
 // brute force over whatever the tree now contains.
-TEST(PersistentKDTree, NearestAfterDeletesMatchesBruteForce) {
+TEST(PersistentKDTree, NearestAfterDeletesMatchesBruteForce)
+{
     std::mt19937 gen(42);
     std::uniform_real_distribution<> coord(-10.0, 10.0);
     std::shared_ptr<const Node> root = nullptr;
@@ -173,7 +200,8 @@ TEST(PersistentKDTree, NearestAfterDeletesMatchesBruteForce) {
     // Delete a random ~40%.
     std::shuffle(pts.begin(), pts.end(), gen);
     const size_t toDelete = 120;
-    for (size_t i = 0; i < toDelete; ++i) root = deletePt(root, pts[i][0], pts[i][1]);
+    for (size_t i = 0; i < toDelete; ++i)
+        root = deletePt(root, pts[i][0], pts[i][1]);
     std::vector<Vector2d> live(pts.begin() + toDelete, pts.end());
 
     EXPECT_EQ(contents(root).size(), live.size());
@@ -193,7 +221,8 @@ TEST(PersistentKDTree, NearestAfterDeletesMatchesBruteForce) {
 
 // Property test: interleave random inserts and deletes, checking the invariant
 // and a brute-force size mirror throughout.
-TEST(PersistentKDTree, RandomInsertDeleteSequenceKeepsInvariant) {
+TEST(PersistentKDTree, RandomInsertDeleteSequenceKeepsInvariant)
+{
     std::mt19937 gen(7);
     std::uniform_real_distribution<> coord(-8.0, 8.0);
     std::uniform_real_distribution<> op(0.0, 1.0);
@@ -229,7 +258,8 @@ TEST(PersistentKDTree, RandomInsertDeleteSequenceKeepsInvariant) {
     }
 }
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv)
+{
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }

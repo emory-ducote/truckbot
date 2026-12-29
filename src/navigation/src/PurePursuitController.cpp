@@ -1,7 +1,7 @@
 #include "PurePursuitController.h"
 
-
-PurePursuitController::PurePursuitController(double lookaheadDistance) : lookaheadDistance(lookaheadDistance) {};
+PurePursuitController::PurePursuitController(double lookaheadDistance)
+    : lookaheadDistance(lookaheadDistance) {};
 
 PurePursuitController::~PurePursuitController() {};
 
@@ -52,32 +52,35 @@ const navigation::VehiclePose& PurePursuitController::calculateLookaheadPoint()
     return localPath.back();
 }
 
-navigation::VehiclePose PurePursuitController::localLookahead(const navigation::VehiclePose& globalLookahead)
+navigation::VehiclePose PurePursuitController::localLookahead(
+    const navigation::VehiclePose& globalLookahead)
 {
     return this->getVehiclePose().toBodyFrame(globalLookahead);
 }
 
-double PurePursuitController::computeControl(const navigation::VehiclePose localLookahead, const double v)
-    {
-        double Ld2 = localLookahead.x * localLookahead.x + localLookahead.y * localLookahead.y;
+double PurePursuitController::computeControl(const navigation::VehiclePose localLookahead,
+                                             const double v)
+{
+    double Ld2 = localLookahead.x * localLookahead.x + localLookahead.y * localLookahead.y;
 
-        if (Ld2 == 0.0) {
-            return 0.0;
-        }
-
-        // curvature
-        double kappa = (2.0 * localLookahead.y) / Ld2;
-
-        // angular velocity (unicycle model)
-        return v * kappa;
+    if (Ld2 == 0.0) {
+        return 0.0;
     }
+
+    // curvature
+    double kappa = (2.0 * localLookahead.y) / Ld2;
+
+    // angular velocity (unicycle model)
+    return v * kappa;
+}
 
 void PurePursuitController::setTuning(const PurePursuitTuning& newTuning)
 {
     this->tuning = newTuning;
 }
 
-PurePursuitCommand PurePursuitController::computeCommand(const navigation::VehiclePose localLookahead, const double v)
+PurePursuitCommand PurePursuitController::computeCommand(
+    const navigation::VehiclePose localLookahead, const double v)
 {
     double headingError = std::atan2(localLookahead.y, localLookahead.x);
     double absError = std::fabs(headingError);

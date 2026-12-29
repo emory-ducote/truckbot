@@ -1,23 +1,21 @@
-#include <iostream>
 #include <cmath>
+#include <iostream>
 #include <stdexcept>
 #include <string>
+
 #include "EncoderDriver.h"
 
-void encoderCallback(int /*e*/, lgGpioAlert_p /*evt*/, void *data)
+void encoderCallback(int /*e*/, lgGpioAlert_p /*evt*/, void* data)
 {
-   EncoderDriver * encoder_driver = static_cast<EncoderDriver*>(data);
-   encoder_driver->handleEdgeChange();
+    EncoderDriver* encoder_driver = static_cast<EncoderDriver*>(data);
+    encoder_driver->handleEdgeChange();
 }
 
-EncoderDriver::EncoderDriver(const uint8_t& chip, 
-                             const uint8_t& pinA,
-                             const uint8_t& pinB,
-                             const double& wheelRadius,
-                             const int& encoderCPR,
+EncoderDriver::EncoderDriver(const uint8_t& chip, const uint8_t& pinA, const uint8_t& pinB,
+                             const double& wheelRadius, const int& encoderCPR,
                              const int& encoderTicksPerRevolution)
-    : chip(chip), 
-      pinA(pinA), 
+    : chip(chip),
+      pinA(pinA),
       pinB(pinB),
       wheelRadius(wheelRadius),
       encoderCPR(encoderCPR),
@@ -27,10 +25,9 @@ EncoderDriver::EncoderDriver(const uint8_t& chip,
       lastEncoderTicks(0),
       lastEncoderRead(0),
       lastDtPrintStamp(0.0)
-{ 
-    previousCalculationStamp = std::chrono::duration<double>(
-            std::chrono::system_clock::now().time_since_epoch()
-        ).count();    
+{
+    previousCalculationStamp =
+        std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
 
     handle = lgGpiochipOpen(chip);
     if (handle < 0) {
@@ -54,7 +51,8 @@ void EncoderDriver::checkGpio(int result, const char* action, uint8_t pin)
     if (result < 0) {
         lgGpiochipClose(handle);
         throw std::runtime_error("Encoder GPIO " + std::string(action) + " failed on pin " +
-                                 std::to_string(pin) + " (lgpio error " + std::to_string(result) + ")");
+                                 std::to_string(pin) + " (lgpio error " + std::to_string(result) +
+                                 ")");
     }
 }
 
@@ -74,9 +72,11 @@ void EncoderDriver::handleEdgeChange()
     int currentEncoderRead = (MSB << 1) | LSB;
     int encoderEdgeChange = (lastEncoderRead << 2) | currentEncoderRead;
 
-    if (encoderEdgeChange == 0b1101 || encoderEdgeChange == 0b0100 || encoderEdgeChange == 0b0010 || encoderEdgeChange == 0b1011)
+    if (encoderEdgeChange == 0b1101 || encoderEdgeChange == 0b0100 || encoderEdgeChange == 0b0010 ||
+        encoderEdgeChange == 0b1011)
         encoderTicks++;
-    else if (encoderEdgeChange == 0b1110 || encoderEdgeChange == 0b0111 || encoderEdgeChange == 0b0001 || encoderEdgeChange == 0b1000)
+    else if (encoderEdgeChange == 0b1110 || encoderEdgeChange == 0b0111 ||
+             encoderEdgeChange == 0b0001 || encoderEdgeChange == 0b1000)
         encoderTicks--;
 
     lastEncoderRead = currentEncoderRead;
@@ -84,20 +84,18 @@ void EncoderDriver::handleEdgeChange()
 
 double EncoderDriver::getWheelSpeeds()
 {
-    double curTime = std::chrono::duration<double>(
-            std::chrono::system_clock::now().time_since_epoch()
-        ).count();
+    double curTime =
+        std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
     double dt = curTime - previousCalculationStamp;
     // Called at the odom publish rate, so only print dt once a second.
-    if (curTime - lastDtPrintStamp >= 1.0)
-    {
+    if (curTime - lastDtPrintStamp >= 1.0) {
         std::cout << "DT: " << dt << std::endl;
         lastDtPrintStamp = curTime;
     }
-    float rotations = static_cast<float>(encoderTicks - lastEncoderTicks) 
-                                      / (encoderCPR * encoderTicksPerRevolution);
-    float omega  = (rotations * 2.0 * M_PI) / dt; // rad/s
-    float vel = omega  * wheelRadius; // m/s
+    float rotations = static_cast<float>(encoderTicks - lastEncoderTicks) /
+                      (encoderCPR * encoderTicksPerRevolution);
+    float omega = (rotations * 2.0 * M_PI) / dt;  // rad/s
+    float vel = omega * wheelRadius;              // m/s
     lastEncoderTicks = encoderTicks;
     previousCalculationStamp = curTime;
     return vel;
